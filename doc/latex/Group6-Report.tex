@@ -79,7 +79,7 @@ Clustering groups the points of a dataset so that points in the same group are s
 
 Two variants of the model are studied. They differ in the covariance matrix of each Gaussian. In the \emph{diagonal} variant there is one variance per variable. In the \emph{full} variant there is a complete $D\times D$ matrix, which also captures the correlations between variables. The two variants have the same importance and the same structure. For each of them four versions have been developed: a sequential one (\vseq{}), a hybrid MPI+OpenMP baseline (\vbase{}) and two optimizations of \vbase{}. In total there are eight programs (Section~\ref{sec:versions}). The two variants are different models, so they are never compared with each other on the likelihood. Every optimization is evaluated against \vbase{} of its own variant.
 
-\paragraph{Related work} The formulation of EM for Gaussian mixtures used in this report follows Bishop~\cite[Ch.~9]{bishop}. In the cited works EM is parallelized mainly over the data: the rows of the dataset are split among threads or processes. Sanderson and Curtin~\cite{sanderson} split the rows in contiguous chunks, one per thread, accumulate per-thread sums and then reduce them (diagonal model, OpenMP). Kwedlo~\cite{kwedlo} writes the full model with level-3 BLAS operations, on blocks of rows sized for the last-level cache. Among the four variants he compares, this is the fastest. Lee et al.\ compute the M-step of a component on the same thread, right after its E-step~\cite{lee2016}. Later they extend the row partitioning to several machines~\cite{lee2020}, but on a small dataset the gains are small because of the network. Machlica et al.~\cite{machlica} accelerate the statistics of diagonal models with SIMD (SSE) and GPUs. Other works change the algorithm to reduce the passes or the waiting. Some perform several parameter updates within one pass~\cite{yin}. Others use an asynchronous M-step, which does not wait for all the workers~\cite{srivastava}. This project keeps the classical synchronous EM. In this way every parallel version reproduces the iterations and the log-likelihood of \vseq{}. The cost of the MPI collectives is modelled as in~\cite{thakur}.
+\paragraph{Related work} The formulation of EM for Gaussian mixtures used in this report follows Bishop~\cite[Ch.~9]{bishop}. In the cited works EM is parallelized mainly over the data: the rows of the dataset are split among threads or processes. Sanderson and Curtin~\cite{sanderson} split the rows in contiguous chunks, one per thread, accumulate per-thread sums and then reduce them (diagonal model, OpenMP). Kwedlo~\cite{kwedlo} writes the full model with level-3 BLAS operations, on blocks of rows sized for the last-level cache. Among the four variants he compares, this is the fastest. Lee et al.\ compute the M-step of a component on the same thread, right after its E-step~\cite{lee2016}. Later they extend the row partitioning to several machines~\cite{lee2020}, but on a small dataset the gains are small because of the network. Machlica et al.~\cite{machlica} accelerate the statistics of diagonal models with SIMD (Single Instruction, Multiple Data)~\cite{flynn} SSE instructions and GPUs. Other works change the algorithm to reduce the passes or the waiting. Some perform several parameter updates within one pass~\cite{yin}. Others use an asynchronous M-step, which does not wait for all the workers~\cite{srivastava}. This project keeps the classical synchronous EM. In this way every parallel version reproduces the iterations and the log-likelihood of \vseq{}. The cost of the MPI collectives is modelled as in~\cite{thakur}.
 
 \subsection{The EM Algorithm for Gaussian Mixtures}
 Two concepts are distinguished. The \emph{model} is the assumption about the shape of the data: a mixture of Gaussians, with still unknown parameters. \emph{EM} is the iterative procedure that estimates those parameters from the data.
@@ -264,27 +264,40 @@ $\mu_k\leftarrow K$ distinct rows of $X$; $\pi_k\leftarrow 1/K$; $\Sigma_k\lefta
 
 \section{Parallel Design Methodology}\label{sec:design}
 \subsection{Foster's Design Strategy}
-The parallel design follows Foster's four-stage design methodology: partitioning, communication, agglomeration and mapping. \vbase{} is the same for the two models; only the cost per point and the size of the sums change (Table~\ref{tab:models}).
+The parallel design follows Foster's methodology~\cite[Ch.~2]{foster}, in four stages: partitioning, communication, agglomeration and mapping. \vbase{} is the same for the two models. Only the cost per point and the size of the sums change (Table~\ref{tab:models}).
 \begin{itemize}
-\item \emph{Partitioning.} EM is data parallel~\cite{sanderson,lee2020,kwedlo}: in the E-step every point is processed independently, and the M-step is a sum over the points. The natural task is one row of $X$. The parameters ($\pi_k$, $\mu_k$, $\sigma^2_k$ or $\Sigma_k$) are small and do not depend on $N$.
-\item \emph{Communication.} The only global information needed at every iteration is the log-likelihood $\mathcal{L}$ (for the convergence test) and the sums of the M-step ($N_k$, $\sum_i r_{ik}x_i$ and $\sum_i r_{ik}x_i^2$, or $\sum_i r_{ik}x_ix_i^\top$ for the full model). They are global sums, so a reduction is enough.
-\item \emph{Agglomeration.} The $N$ rows are grouped in $P$ contiguous blocks, one per MPI rank (row-block partitioning), and inside a rank in contiguous chunks, one per OpenMP thread (static schedule: every row costs the same). Every rank reads only its own block from the file: nobody holds the whole dataset and no data is scattered.
-\item \emph{Mapping.} The parameters are replicated on every rank. Every rank computes the new parameters by itself from the reduced sums ($O(KD)$ operations in the diagonal model, $O(KD^2)$ in the full one, cheaper than sending them), so all the ranks hold the same parameters without any broadcast. In the full model every rank also factorizes the $K$ matrices $\Sigma_k$ by itself at the start of the E-step ($O(KD^3)$, independent of $N$).
+\item \emph{Partitioning.} EM is data parallel~\cite{sanderson,lee2020,kwedlo}. In the E-step every point is processed independently, and the M-step is a sum over the points. The natural task is therefore one row of $X$. The parameters ($\pi_k$, $\mu_k$, $\sigma^2_k$ or $\Sigma_k$) are small and do not depend on the number of points $N$, that is, on the number of rows of $X$.
+\item \emph{Communication.} At every iteration only two pieces of global information are needed. The first is the log-likelihood $\mathcal{L}$, for the convergence test. The second is the set of M-step sums: $N_k$, $\sum_i r_{ik}x_i$ and $\sum_i r_{ik}x_i^2$, or $\sum_i r_{ik}x_ix_i^\top$ in the full model. They are global sums, so a reduction is enough.
+\item \emph{Agglomeration.} Let $P$ be the number of MPI ranks. The $N$ rows are grouped in $P$ contiguous blocks, one per rank (row-block partitioning); rank $p$ receives the block $X_p$, of $n_p\approx N/P$ rows. Inside a rank, the rows are split in contiguous chunks, one per OpenMP thread. The schedule is static, because every row has the same cost. Every rank reads only its own block from the file. Nobody holds the whole dataset, and no data is distributed with a scatter.
+\item \emph{Mapping.} Every rank holds a copy of the parameters. After the reduction all the ranks have the same sums, so each of them computes the same new parameters by itself, without a broadcast. It is a small computation: $O(KD)$ in the diagonal model and $O(KD^2)$ in the full one, with $K$ clusters and $D$ variables. In the full model every rank also factorizes, at every iteration, the $K$ matrices $\Sigma_k$ with Cholesky, in about $KD^3/6$ operations. In \vbase{} this cost is not split among ranks and threads, but it stays small compared with the work on the rows as long as every rank has many more rows than variables.
 \end{itemize}
 
-Inside a rank the loops over the local rows of the E-step and of the M-step are \texttt{omp parallel for} loops: $\mathcal{L}$ is a scalar reduction and the M-step sums an array reduction (every thread accumulates in a private copy, added at the end of the loop), as the per-thread accumulators of~\cite[Eq.~(9)--(14)]{sanderson}. MPI is called only outside the parallel regions (\texttt{MPI\_THREAD\_FUNNELED}). \vbase{} stores the matrix of the responsibilities ($n_{\mathrm{local}}\times K$) and makes two passes over the data per iteration (E-step, then M-step).
+Inside a rank, the loops over the local rows of the E-step and of the M-step are \texttt{omp parallel for} loops. $\mathcal{L}$ is a scalar reduction. The M-step sums are an array reduction: every thread accumulates in a private copy, and the copies are added at the end of the loop. It is the same scheme as the per-thread accumulators of~\cite[Eq.~(9)--(14)]{sanderson}. MPI is called only outside the parallel regions (\texttt{MPI\_THREAD\_FUNNELED}). \vbase{} stores the matrix of the responsibilities of the local rows ($n_p\times K$) and makes two passes over the data per iteration: first the E-step, then the M-step.
 
 \subsection{Communication}
 \begin{itemize}
-\item \vbase{} makes exactly two \texttt{MPI\_Allreduce(SUM)} per iteration: one double for $\mathcal{L}$ after the E-step, then the M-step sums packed in one contiguous buffer, so that the several arrays cost one collective instead of one each (the same packing as in~\cite{byu}).
-\item Size of the second message: $K+2KD$ doubles in the diagonal model (a few hundred bytes to a few KB on most datasets, but about 1.6~MB on \texttt{gene\_rnaseq}, $K=5$, $D=20\,264$), $K+KD+KD^2$ in the full model (for example about 120~KB with $K=6$, $D=50$).
-\item With an \texttt{Allreduce} (not a \texttt{Reduce}) every rank receives the global values, takes the same convergence decision and leaves the loop at the same iteration.
-\item The initialization needs one more \texttt{Allreduce} per run: every rank computes the same $K$ initial indices from the seed, the owners of those rows copy them, and the sum gives all the $K$ rows to every rank.
-\item The measured $t_{\mathrm{comm}}$ is the time inside the \texttt{Allreduce} calls. It includes the waiting for the slowest rank, so it also contains the load imbalance.
+\item \vbase{} performs exactly two \texttt{MPI\_Allreduce(SUM)} per iteration. The first reduces a single double, $\mathcal{L}$, after the E-step. The second reduces the M-step sums, packed in one contiguous buffer. In this way the several arrays cost a single collective, instead of one each (the same packing as in~\cite{byu}).
+\item Size of the second message. In the diagonal model it is $K+2KD$ doubles: from a few hundred bytes to a few KB on most datasets, but about 1.6~MB on \texttt{gene\_rnaseq} ($K=5$, $D=20\,264$). In the full model it is $K+KD+KD^2$ doubles, for example about 120~KB with $K=6$, $D=50$.
+\item \texttt{MPI\_Allreduce} is used, not \texttt{MPI\_Reduce}. With a \texttt{Reduce} only rank 0 would receive the sums, and it would then have to send them to the others. With an \texttt{Allreduce}, instead, every rank receives the same global values: the same $\mathcal{L}$ and the same sums. Every rank therefore runs the convergence test by itself and gets the same result as the others. In this way all the ranks leave the loop at the same iteration, with no extra messages.
+\item The initialization needs only one more \texttt{Allreduce} per run. The $K$ initial means $\mu_1,\dots,\mu_K$ are $K$ rows of $X$, chosen at random with the seed. All the ranks must start from the same means, but every rank holds only its own block of rows: a chosen row lies in a single rank. The problem is solved in three steps.
+\begin{enumerate}
+\item Every rank computes from the seed the same $K$ row indices, without communicating.
+\item Every rank prepares a matrix of $K$ rows and $D$ columns, that is $K\times D$ values. Row $k$ of the matrix will hold the initial mean $\mu_k$, which has $D$ components. If the $k$-th chosen row is in the block of the rank, the rank copies it into row $k$. Otherwise row $k$ stays all zeros.
+\item An \texttt{MPI\_Allreduce} adds the matrices of all the ranks, element by element. For every $k$, only one matrix holds the real row and all the others hold zeros. The sum is therefore exactly the real row, and every rank receives all the $K$ initial means.
+\end{enumerate}
+For example, with $P=2$ ranks, $N=10$ rows and $K=2$, rank 0 holds rows 0--4 and rank 1 rows 5--9. If the seed chooses rows 3 and 7, rank 0 prepares $\left[\begin{smallmatrix}x_3\\0\end{smallmatrix}\right]$ and rank 1 prepares $\left[\begin{smallmatrix}0\\x_7\end{smallmatrix}\right]$. After the sum both have $\left[\begin{smallmatrix}x_3\\x_7\end{smallmatrix}\right]$, that is $\mu_1=x_3$ and $\mu_2=x_7$.
+\item The measured $t_{\mathrm{comm}}$ is the time spent inside the \texttt{Allreduce} calls of the iterations; the one of the initialization is counted in the initialization time. The log reports the maximum over the ranks. The time includes the waiting for the slowest rank, so it also contains the load imbalance.
 \end{itemize}
 
 \subsection{\texorpdfstring{\vbase}{baseline-MPI-OpenMP} Algorithms}
-Algorithms~\ref{alg:base-diag} and~\ref{alg:base-full} give what every rank $p$ of $P$ executes. The loops over the rows are those of \vseq{}, restricted to the local block $X_p$ and split among the threads. Each iteration has two OpenMP loops (E-step, M-step) and two collective calls; between them only $\mathcal{L}$ and the packed sums travel. \vbase{} full has the same structure: only the per-row work ($O(KD^2)$) and the second message ($O(KD^2)$ doubles) grow.
+Algorithms~\ref{alg:base-diag} and~\ref{alg:base-full} describe the program executed by each of the $P$ ranks; $p$ denotes the current rank. Compared with \vseq{}, two things change. Every rank processes only its own block of rows $X_p$, and inside the rank the rows are split among the threads. The operations on each row, instead, are the same as in \vseq{}. Every iteration consists of four steps, always in the same order:
+\begin{enumerate}
+\item the OpenMP loop of the E-step over the local rows;
+\item the \texttt{MPI\_Allreduce} of $\mathcal{L}$, followed by the convergence test;
+\item the OpenMP loop of the M-step over the local rows;
+\item the \texttt{MPI\_Allreduce} of the packed sums, followed by the update of the parameters.
+\end{enumerate}
+At every iteration, therefore, only $\mathcal{L}$ and the M-step sums travel between the ranks. The two versions of \vbase{} have the same structure and differ only in the amount of data. The work per row goes from $O(KD)$ in the diagonal model to $O(KD^2)$ in the full model. In the same way, the second message goes from $K+2KD$ to $K+KD+KD^2$ doubles.
 
 \begin{algorithm}[H]
 \footnotesize
@@ -293,17 +306,18 @@ Algorithms~\ref{alg:base-diag} and~\ref{alg:base-full} give what every rank $p$ 
 
 \KwIn{file of $X$, $K$, seed, $\varepsilon$, $T_{\max}$; rank $p$ of $P$, $T$ threads per rank}
 \KwOut{$\pi,\mu,\sigma^2$ and $\mathcal{L}$ (on every rank); labels (on rank 0)}
-\tcp{Data: each rank reads only its rows}
+\tcp{Data: each rank reads only its own rows}
 read the block $X_p$ ($n_p\approx N/P$ contiguous rows) \tcp*{no scatter, nobody holds all $X$}
 \tcp{Initialization: all the ranks must start from the same $K$ rows}
-compute the $K$ seeded indices \tcp*{same indices on every rank}
+compute the $K$ indices from the seed \tcp*{same indices on every rank}
 copy the chosen rows that are in $X_p$; zeros for the others\;
-\texttt{MPI\_Allreduce}(IN\_PLACE, rows, $KD$, SUM) \tcp*{sum of zeros + rows: everyone has all}
+\texttt{MPI\_Allreduce}(IN\_PLACE, rows, $KD$, SUM) \tcp*{sum of zeros and rows: everyone has all}
 $\pi_k\leftarrow 1/K$; $\sigma^2_{kd}\leftarrow 1$; $\mathcal{L}_{\mathrm{prev}}\leftarrow-\infty$\;
 \For{$t\leftarrow 1$ \KwTo $T_{\max}$}{
   \tcp{E-step on the local rows}
   $c_k$, $\mathrm{iv}_{kd}$ \tcp*{master thread; every rank computes them}
-  \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)} \tcp*{rows split among threads}
+  $\ell\leftarrow 0$\;
+  \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)} \tcp*{rows split among the threads}
   \For{$i\in X_p$}{
     $v_k$ in the thread's slice of one shared array \tcp*{neighbouring slices can share a cache line}
     $m\leftarrow\texttt{log\_sum\_exp}(v)$; $\ell\mathrel{+}=m$; $r_{ik}\leftarrow e^{v_k-m}$\;
@@ -312,6 +326,7 @@ $\pi_k\leftarrow 1/K$; $\sigma^2_{kd}\leftarrow 1$; $\mathcal{L}_{\mathrm{prev}}
   \texttt{MPI\_Allreduce}($\ell$, $\mathcal{L}$, 1, SUM) \tcp*{every rank gets the same $\mathcal{L}$}
   \lIf{$|\mathcal{L}-\mathcal{L}_{\mathrm{prev}}|\le\varepsilon|\mathcal{L}|$}{\textbf{break} \tcp*[f]{all the ranks stop together}}
   \tcp{M-step on the local rows: second pass over $X_p$ and $r$, a private copy of acc per thread}
+  acc $\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:acc[0:$K{+}2KD$])}\;
   \For{$i\in X_p$}{
     acc $=[N_k\,|\,S\,|\,Q]\mathrel{+}=[r_{ik}\,|\,r_{ik}x_{id}\,|\,r_{ik}x_{id}^2]$ for all $k,d$\;
@@ -337,7 +352,8 @@ $\pi_k\leftarrow 1/K$; $\sigma^2_{kd}\leftarrow 1$; $\mathcal{L}_{\mathrm{prev}}
 read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarrow I$)\;
 \For{$t\leftarrow 1$ \KwTo $T_{\max}$}{
   \tcp{E-step}
-  Cholesky of the $K$ matrices $\Sigma_k$ and $c_k$ \tcp*{master thread, $KD^3/6$, on every rank}
+  Cholesky of the $K$ matrices $\Sigma_k$ and $c_k$ \tcp*{master thread, on every rank: $KD^3/6$, does not scale with $N$ or $P$}
+  $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)}\;
   \For{$i\in X_p$}{
     forward substitution for every $k$ \tcp*{$v$, $z$: thread slices of shared arrays}
@@ -346,29 +362,30 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
   \texttt{MPI\_Allreduce}($\ell$, $\mathcal{L}$, 1, SUM)\;
   \lIf{$|\mathcal{L}-\mathcal{L}_{\mathrm{prev}}|\le\varepsilon|\mathcal{L}|$}{\textbf{break}}
   \tcp{M-step}
+  acc $\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:acc[0:$K{+}KD{+}KD^2$])}\;
   \For{$i\in X_p$}{
     acc $=[N_k\,|\,S\,|\,Q]\mathrel{+}=[r_{ik}\,|\,r_{ik}x_{ia}\,|\,r_{ik}x_{ia}x_{ib}]$ for all $k$, $a$, $b\le a$\;
   }
   \texttt{MPI\_Allreduce}(IN\_PLACE, acc, $K+KD+KD^2$, SUM) \tcp*{$O(KD^2)$: grows with $D^2$}
-  update $\pi,\mu,\Sigma$ from acc as in Algorithm~\ref{alg:seq-full}\;
+  update $\pi,\mu,\Sigma$ from acc as in Algorithm~\ref{alg:seq-full} \tcp*{every rank: no broadcast}
   $\mathcal{L}_{\mathrm{prev}}\leftarrow\mathcal{L}$\;
 }
 \lIf{$T_{\max}$ reached}{repeat the E-step and its \texttt{MPI\_Allreduce}}
-\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0)\;
+\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0) \tcp*{only for the evaluation, not timed}
 \caption{\vbase{}, full model (rank $p$)}
 \label{alg:base-full}
 \end{algorithm}
 
-\subsection{Optimization 1, Diagonal Model: Computation}
-Optimization~1 keeps the communication of \vbase{} (two \texttt{Allreduce} per iteration) and changes how the work is organized inside a rank:
+\subsection{Optimization 1, Diagonal Model: Computation}\label{sec:opt1-diag}
+Optimization~1 keeps the communication of \vbase{}, that is, two \texttt{Allreduce} per iteration. What changes is how the work is organized inside a rank:
 \begin{itemize}
-\item \emph{Fusion of E-step and M-step.} One loop over the rows: the $K$ responsibilities of a row are computed in a small buffer and used immediately to update $N_k$, $\sum_i r_{ik}x_i$ and $\sum_i r_{ik}x_i^2$. The matrix of the responsibilities no longer exists, and $X$ is read once per iteration instead of twice. The labels are stored during the same pass. A related idea is in Lee et al.~\cite[Sec.~4.3]{lee2016}, where the results of the E-step need not be collected before the M-step; there, however, each thread handles one component, here each thread handles a block of rows for all the components.
-\item \emph{One parallel region per iteration.} The cluster terms ($1/\sigma^2_{kd}$ and the constant of the log-density), the fused loop and the reductions are inside a single \texttt{omp parallel} region, instead of two \texttt{parallel for} with the cluster terms computed by the master thread alone.
-\item \emph{No false sharing.} In \vbase{} the per-thread buffers of the $K$ log-densities are slices of one allocated array. Each slice is padded to a multiple of 64 bytes, but \texttt{malloc} aligns the array only to 16 bytes, so the slices are not aligned to the cache lines: two neighbouring slices can share one cache line at their boundary, and every write of a thread to that line invalidates it in the cache of the other (false sharing). In Optimization~1 the buffer is a local array of each thread (on its own stack).
-\item \emph{Convergence.} $\mathcal{L}$ must be reduced before deciding whether to apply the M-step, but with the fusion the local sums are already computed. If the run has converged the sums of the last pass are discarded: one pass out of all those performed, with the same iterations and the same final $\mathcal{L}$ as \vbase{}.
+\item \emph{Fusion of E-step and M-step.} There is a single loop over the rows. The $K$ responsibilities of a row are computed in a small buffer and used immediately to update $N_k$, $\sum_i r_{ik}x_i$ and $\sum_i r_{ik}x_i^2$. The matrix of the responsibilities no longer exists, and $X$ is read once per iteration instead of twice. The labels are stored during the same pass. A similar idea is in Lee et al.~\cite[Sec.~4.3]{lee2016}: there, the results of the E-step need not be collected before the M-step. There, however, each thread handles one component. Here, instead, each thread handles a block of rows for all the components.
+\item \emph{One parallel region per iteration.} The cluster terms ($1/\sigma^2_{kd}$ and the constant of the log-density), the fused loop and the reductions are inside a single \texttt{omp parallel} region. In \vbase{}, instead, there are two \texttt{parallel for}, and the cluster terms are computed by the master thread alone. In this way there is one fork/join per iteration instead of two, and the private copies of the reductions are created only once.
+\item \emph{No false sharing.} The cache works on lines of 64 bytes. If two threads write to the same line, even at different positions, every write of one thread invalidates the line in the cache of the other: this is \emph{false sharing}. In \vbase{} the per-thread buffers for the $K$ log-densities are consecutive slices of one array. Each slice is a multiple of 64 bytes long, but \texttt{malloc} does not guarantee that the array starts at the beginning of a line. If the array is shifted, the end of one slice and the start of the next fall in the same line, and two neighbouring threads write to that line at every row. In Optimization~1 the buffer is a local array \texttt{double buf[$K$]} of each thread, on its own stack: no line is shared.
+\item \emph{Convergence.} $\mathcal{L}$ must be reduced before deciding whether to apply the M-step. With the fusion, however, the local sums are already computed. If the run has converged, the sums of the last pass are discarded. The extra work compared with \vbase{} is therefore only the accumulation of the sums in the last pass: the E-step part is needed anyway, to compute $\mathcal{L}$. The iterations and the final $\mathcal{L}$ are the same as in \vbase{}.
 \end{itemize}
-The complete execution sequence is outlined in Algorithm~\ref{alg:opt1-diag}. Compared with Algorithm~\ref{alg:base-diag}, the two loops over the rows become one, the per-row buffer moves to the stack of each thread, and the communication is unchanged.
+Algorithm~\ref{alg:opt1-diag} outlines the complete execution sequence. Compared with Algorithm~\ref{alg:base-diag}, the two loops over the local rows of each EM iteration (the E-step loop and the M-step loop) become one, inside a single parallel region. The outer EM loop over the iterations $t$ is unchanged. The cluster terms are split among the threads, and the per-row buffer moves to the stack of each thread. The communication is unchanged.
 
 \begin{algorithm}[H]
 \footnotesize
@@ -382,15 +399,15 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
   acc $\leftarrow 0$; $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel reduction(+:$\ell$, acc[0:$K{+}2KD$])} \tcp*{ONE region per iteration}
   \Begin{
-    \texttt{\#pragma omp for}: $c_k$, $\mathrm{iv}_{kd}$ \tcp*{cluster terms split among the threads}
     \texttt{double buf[$K$]} \tcp*{on the thread's own stack: no false sharing}
+    \texttt{\#pragma omp for}: $c_k$, $\mathrm{iv}_{kd}$ \tcp*{cluster terms split among the threads}
     \texttt{\#pragma omp for schedule(static)}\;
     \For(\tcp*[f]{E-step and M-step in ONE pass over $X_p$}){$i\in X_p$}{
       $\mathrm{buf}_k\leftarrow c_k-\tfrac12\sum_d(x_{id}-\mu_{kd})^2\,\mathrm{iv}_{kd}$ for all $k$\;
       $m\leftarrow\texttt{log\_sum\_exp}(\mathrm{buf})$; $\ell\mathrel{+}=m$\;
       label$_i\leftarrow\arg\max_k\mathrm{buf}_k$ \tcp*{labels kept: no need for $r$ at the end}
       \For{$k\leftarrow 1$ \KwTo $K$}{
-        $r\leftarrow e^{\mathrm{buf}_k-m}$ \tcp*{used at once, never stored}
+        $r\leftarrow e^{\mathrm{buf}_k-m}$ \tcp*{used at once: no matrix $r$}
         $N_k\mathrel{+}=r$; $S_{kd}\mathrel{+}=r\,x_{id}$; $Q_{kd}\mathrel{+}=r\,x_{id}^2$ for all $d$\;
       }
     }
@@ -399,40 +416,43 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
   \texttt{MPI\_Allreduce}($\ell$, $\mathcal{L}$, 1, SUM)\;
   \lIf{$|\mathcal{L}-\mathcal{L}_{\mathrm{prev}}|\le\varepsilon|\mathcal{L}|$}{\textbf{break} \tcp*[f]{the sums of this pass are discarded}}
   \texttt{MPI\_Allreduce}(IN\_PLACE, acc, $K+2KD$, SUM)\;
-  update $\pi,\mu,\sigma^2$ on every rank\;
+  update $\pi,\mu,\sigma^2$ from acc as in Algorithm~\ref{alg:seq-diag} \tcp*{every rank: no broadcast}
   $\mathcal{L}_{\mathrm{prev}}\leftarrow\mathcal{L}$\;
 }
 \lIf{$T_{\max}$ reached}{one more fused pass and its \texttt{MPI\_Allreduce}($\ell$)}
-\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0)\;
+\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0) \tcp*{only for the evaluation, not timed}
 \caption{Optimization 1 MPI+OpenMP, diagonal model (rank $p$)}
 \label{alg:opt1-diag}
 \end{algorithm}
 
-\subsection{Optimization 2, Diagonal Model: Communication}
-Optimization~2 starts again from \vbase{} and changes only the communication: the computation (two loops over the rows, stored responsibilities, OpenMP parallelization, per-thread buffers) is the one of Algorithm~\ref{alg:base-diag}, line by line. In this way the comparison with \vbase{} isolates the effect of the communication alone.
+\subsection{Optimization 2, Diagonal Model: Communication}\label{sec:opt2-diag}
+Optimization~2 starts again from \vbase{} and changes only the communication. The computation is the one of Algorithm~\ref{alg:base-diag}, line by line, so the comparison with \vbase{} measures the effect of the communication alone.
 \begin{itemize}
-\item \emph{One collective call per iteration.} \vbase{} reduces $\mathcal{L}$ right after the E-step and the M-step sums after the M-step: two \texttt{MPI\_Allreduce} per iteration. In Optimization~2 the local log-likelihood $\ell$ is written in one extra slot at the end of the M-step buffer, $[N_k\,|\,S\,|\,Q\,|\,\ell]$, and the whole buffer ($K+2KD+1$ doubles) is reduced with a single \texttt{MPI\_Allreduce} (message aggregation: two messages become one).
-\item \emph{Why it helps.} We use the cost model of Thakur et al.~\cite{thakur}: a message of $n$ bytes costs $\alpha+n\beta$ (latency $\alpha$, transfer time per byte $\beta$), plus $n\gamma$ for the local reduction, and an \texttt{Allreduce} of a short message with recursive doubling costs $\lg P\,(\alpha+n\beta+n\gamma)$. The model was derived for MPICH; Open MPI~4.1.5, used here, implements the same families of algorithms with its own selection rules, so we use it for the trend, not for exact times. The call that disappears is the one of $\mathcal{L}$, a single double, whose cost is only latency (about $\lg P\,\alpha$; between nodes the messages go over TCP), while one more double in the sums costs almost nothing. On most datasets the sums are small too (a few hundred bytes to a few KB), so both calls are latency-bound and one call instead of two halves the cost; on \texttt{gene\_rnaseq} (about 1.6~MB) the bandwidth dominates and the relative saving is small. Each collective is also a synchronization point where a rank that finished early waits for the slowest one: with one call the ranks wait once per iteration instead of twice.
-\item \emph{Where it should matter.} The saving is a fixed amount per iteration (one latency), so it is visible when an iteration is short compared with the latency: several nodes and little work per rank. On one node the ranks communicate through shared memory and the call is already cheap; with long iterations the computation dominates.
-\item \emph{Convergence.} The global $\mathcal{L}$ of iteration $t$ is the same value as in \vbase{} (it is computed from the same parameters), so the convergence test takes the same decision at the same iteration. To send $\ell$ together with the sums, the local M-step sums are computed before the test: when the run has converged they are discarded and the parameters stay those of the last E-step. The cost is one extra M-step loop per run, with the same iterations and the same final $\mathcal{L}$ as \vbase{}.
+\item \emph{One collective call per iteration.} \vbase{} reduces $\mathcal{L}$ after the E-step and the sums after the M-step: two \texttt{MPI\_Allreduce} per iteration. Optimization~2 writes the local log-likelihood $\ell$ in one extra slot at the end of the buffer of the sums, $[N_k\,|\,S\,|\,Q\,|\,\ell]$. The whole buffer ($K+2KD+1$ doubles) is then reduced with a single \texttt{MPI\_Allreduce}.
+\item \emph{Why it helps.} In the model of Thakur et al.~\cite{thakur}, an \texttt{Allreduce} of a short message of $n$ bytes costs about $\lg P\,(\alpha+n\beta+n\gamma)$. Here $\alpha$ is the latency, $\beta$ the transfer time per byte and $\gamma$ the reduction time per byte. The call that disappears carries a single double, so its cost is almost only latency, about $\lg P\,\alpha$. On most datasets the sums are small too, so one call instead of two roughly halves the cost of the communication. On \texttt{gene\_rnaseq} (about 1.6~MB) the bandwidth dominates, and the saving is small. Every collective is also a synchronization point, where the ranks wait for the slowest one: with one call they wait once per iteration instead of twice. The model was derived for MPICH, while Open MPI~4.1.5 is used here, so it gives the trend, not the exact times.
+\item \emph{Where it matters.} The saving is about one latency per iteration. It is visible when an iteration is short: several nodes, where the messages travel over TCP, and little work per rank. On one node the ranks communicate through shared memory, and with long iterations the computation dominates.
+\item \emph{Convergence.} The global $\mathcal{L}$ is computed from the same parameters as in \vbase{}, so the test stops at the same iteration. To send $\ell$ together with the sums, the M-step sums are computed before the test. When the run has converged they are discarded. The cost is one extra M-step loop per run, with the same iterations and the same final $\mathcal{L}$ as \vbase{}.
 \end{itemize}
-The complete execution sequence is outlined in Algorithm~\ref{alg:opt2-diag}. Compared with Algorithm~\ref{alg:base-diag}, the M-step loop moves before the convergence test and the two collective calls become one; the loops over the rows are unchanged.
+Algorithm~\ref{alg:opt2-diag} outlines the complete execution sequence. Compared with Algorithm~\ref{alg:base-diag}, the M-step loop moves before the convergence test, and the two collective calls become one. The loops over the rows are unchanged.
 
 \begin{algorithm}[H]
 \footnotesize
 \DontPrintSemicolon
 \SetAlgoLined
+
 \KwIn{file of $X$, $K$, seed, $\varepsilon$, $T_{\max}$; rank $p$ of $P$, $T$ threads per rank}
 \KwOut{$\pi,\mu,\sigma^2$ and $\mathcal{L}$ (on every rank); labels (on rank 0)}
 read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
 \For{$t\leftarrow 1$ \KwTo $T_{\max}$}{
   \tcp{E-step on the local rows: as in \vbase{}}
   $c_k$, $\mathrm{iv}_{kd}$ \tcp*{master thread; every rank computes them}
+  $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)}\;
   \For{$i\in X_p$}{
     $v_k$ in the thread's slice of one shared array; $m\leftarrow\texttt{log\_sum\_exp}(v)$; $\ell\mathrel{+}=m$; $r_{ik}\leftarrow e^{v_k-m}$\;
   }
   \tcp{M-step sums on the local rows: as in \vbase{}, but BEFORE the test}
+  acc $\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:acc[0:$K{+}2KD$])}\;
   \For{$i\in X_p$}{
     acc $=[N_k\,|\,S\,|\,Q]\mathrel{+}=[r_{ik}\,|\,r_{ik}x_{id}\,|\,r_{ik}x_{id}^2]$ for all $k,d$\;
@@ -452,16 +472,22 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
 \end{algorithm}
 
 \subsection{Optimization 1, Full Model: Computation}
-Optimization~1 of the full model keeps the communication of \vbase{} (two \texttt{Allreduce} per iteration) and changes how the work is organized inside a rank. The first three points are the same idea as in the diagonal model; the fourth exists only in the full model, whose cost per row ($O(KD^2)$) makes it compute-bound:
+{\sloppy Optimization~1 of the full model keeps the communication of \vbase{}, that is, two \texttt{Allreduce} per iteration. What changes is how the work is organized inside a rank. The first three points repeat the diagonal model. The fourth exists only in the full model, which costs $O(KD^2)$ per row and is therefore compute-bound.\par}
 \begin{itemize}
-\item \emph{Fusion of E-step and M-step.} One pass over the rows: the responsibilities of a block of rows are used immediately to update $N_k$, $\sum_i r_{ik}x_i$ and the lower triangle of $\sum_i r_{ik}x_ix_i^\top$, while the rows are still in the cache. The matrix of the responsibilities no longer exists, $X$ is read once per iteration instead of twice, and the labels are stored during the same pass.
-\item \emph{One parallel region per iteration.} In \vbase{} the $K$ Cholesky factorizations ($KD^3/6$ multiply-adds) are done by the master thread while the others wait (a serial part). In Optimization~1 a single \texttt{omp parallel} region contains the factorizations, split among the threads (one cluster each: they are independent), the loop over the rows and the reductions of $\ell$ and of the sums.
-\item \emph{No false sharing.} The per-thread buffers are allocated once, aligned to 64 bytes, and every slice is a multiple of 64 bytes: no cache line is shared by two threads.
-\item \emph{Blocks of $B$ rows.} Processing one row at a time, the forward substitution $t\mathrel{-}=L_{ab}z_b$ is a chain of dependent subtractions that cannot be vectorized, every $L_k$ is re-read for every row with each value used for one multiplication, and the sums of $\Sigma_k$ ($KD^2$ doubles, larger than the L1 cache for $D=50$) are read and written for every row. Each thread therefore copies a block of $B$ rows (default $B=64$) transposed into its own buffer $X^\top_{\mathcal{I}}$ ($D\times B$) and works on the whole block: the forward substitution advances $8$ rows together (8 independent chains in SIMD registers, each $L_{k,ab}$ loaded once for 8 rows; with the flags used, \texttt{-O3} without \texttt{-march}, the vectors are SSE2 of 2 doubles, so the 8 chains take 4 registers, and one AVX-512 register only with \texttt{-march=cascadelake}), and every element of the sums is accumulated in a register over the $B$ rows and written once per block. It is the step from matrix-vector operations (BLAS level~2: TRSV, SYR) to matrix-matrix ones (level~3: TRSM, SYRK), inspired by the matrix formulation with cache blocking of W.~Kwedlo~\cite{kwedlo}, written by hand (no BLAS library). Unlike~\cite{kwedlo}, which forms $\Sigma_k^{-1}$, factorizes it, multiplies by the triangular factor (TRMM) and sizes the blocks for the last-level cache, we factorize $\Sigma_k$, solve by forward substitution and size the blocks for L1/L2. SIMD was already applied to EM statistics by Machlica et al.~\cite[Sec.~IV]{machlica} (SSE over the $D$ components of one vector, single precision, $2.4$--$3.6\times$ on one core); here the SIMD lanes are 8 different rows.
-\item \textcolor{red}{\emph{Choice of $B=64$.} $B$ sets the size of the per-thread block buffers, about $(2D+2K)\,B$ doubles: with $B=64$ they are about 57~KB for $D=50$, $K=6$, which stays in the 1~MB L2 cache of each core next to the sums of $\Sigma_k$. A smaller $B$ reuses each loaded $L_{k,ab}$ and each sum in a register for fewer rows, so the gain of the blocks shrinks; a larger $B$ makes the buffers grow with $D$ and leave the L2 cache. $B$ is also a multiple of the 8 rows that the forward substitution advances together, so every block is made of full groups of 8 (only the last block of a rank can be shorter). $B$ is a parameter of the program (option \texttt{-b}, \texttt{BLOCK} in the submission script); all the measurements of this report use $B=64$, and no sweep over $B$ was made on the cluster.}
-\item \emph{Same result.} For every row the operations of the Mahalanobis distance are the same as in \vbase{} and in the same order (bitwise identical); only the order of the additions of the sums changes (rounding differences of $\sim10^{-12}$). As in the diagonal model, if the run has converged the sums of the last pass are discarded.
+\item \emph{Fusion of E-step and M-step.} There is a single pass over the rows. The responsibilities of a block of rows immediately update $N_k$, $\sum_i r_{ik}x_i$ and the lower triangle of $\sum_i r_{ik}x_ix_i^\top$, while the rows are still in the cache. The matrix of the responsibilities no longer exists, $X$ is read once per iteration instead of twice, and the labels are stored during the same pass.
+\item \emph{One parallel region per iteration.} In \vbase{} the $K$ Cholesky factorizations are performed by the master thread alone, and the other threads wait. Here each thread factorizes one or more clusters, because the factorizations are independent. Factorizations, loop over the rows and reductions are all inside a single \texttt{omp parallel} region.
+\item \emph{No false sharing.} The per-thread buffers are allocated only once and aligned to 64 bytes, and every slice is a multiple of 64 bytes. No cache line is therefore shared by two threads.
+\item \emph{Blocks of $B$ rows.} SIMD (Single Instruction, Multiple Data)~\cite{flynn} performs the same operation on several values with a single instruction. Processing one row at a time, the full model cannot exploit it, for three reasons:
+\begin{itemize}
+\item in the forward substitution every subtraction uses the result of the previous one, so the operations of one row cannot be executed together;
+\item every Cholesky factor $L_k$ (the lower triangular matrix with $\Sigma_k=L_kL_k^\top$, used by the forward substitution) is read again for every row, and each of its values serves a single multiplication;
+\item the sums of $\Sigma_k$ are read and written for every row.
 \end{itemize}
-The complete execution sequence is outlined in Algorithm~\ref{alg:opt1-full}. Compared with Algorithm~\ref{alg:base-full}, the Cholesky factorizations move inside the parallel region, the two loops over the rows become one loop over blocks of $B$ rows, and the communication is unchanged.
+Different rows, instead, are independent. Each thread therefore copies a block of $B$ rows into its own buffer, transposed: in this way the same component of neighbouring rows is contiguous in memory, and SIMD loads it with a single instruction. On the block, the forward substitution advances on 8 rows together: they are 8 independent chains, one per SIMD lane, and every loaded value of $L_k$ serves 8 rows. The sums are accumulated in a register over all the $B$ rows and written to memory only once per block. The idea is inspired by Kwedlo~\cite{kwedlo}. Kwedlo, however, factorizes the inverse of $\Sigma_k$ and sizes the blocks for the L3 cache; here $\Sigma_k$ itself is factorized, and the blocks are sized for the L1/L2 caches, closer to the core. Machlica et al.~\cite[Sec.~IV]{machlica} also use SIMD, but over the $D$ components of a single vector; here, instead, the SIMD lanes are different rows.
+\item \emph{Choice of $B=64$.} The block buffers of each thread grow with $B$. A smaller $B$ reuses every loaded value for fewer rows, and the gain decreases. A larger $B$ pushes the buffers out of the L2 cache of the core, and the data must be fetched again from slower memories. $B=64$ is a compromise between the two cases, and it is a multiple of the 8 rows processed together. All the measurements use $B=64$ (option \texttt{-b}); no sweep over $B$ was made on the cluster.
+\item \emph{Same result.} The Mahalanobis distance of every row uses the same operations as \vbase{}, in the same order, so it is bitwise identical. Only the order of the additions of the sums changes, with rounding differences of $\sim10^{-12}$. As in Optimization~1 of the diagonal model (Section~\ref{sec:opt1-diag}), at convergence the sums of the last pass are discarded.
+\end{itemize}
+Algorithm~\ref{alg:opt1-full} outlines the complete execution sequence. Compared with Algorithm~\ref{alg:base-full}, the Cholesky factorizations move inside the parallel region. The two loops over the local rows of each EM iteration become a single loop over blocks of $B$ rows, while the outer EM loop is unchanged. The communication is unchanged.
 
 \begin{algorithm}[H]
 \footnotesize
@@ -475,14 +501,14 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
   acc $\leftarrow 0$; $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel reduction(+:$\ell$, acc[0:$K{+}KD{+}KD^2$])} \tcp*{ONE region per iteration}
   \Begin{
-    \texttt{\#pragma omp for}: Cholesky $\Sigma_k=L_kL_k^\top$ and $c_k$ \tcp*{one cluster per thread, not the master alone}
     $X^\top_{\mathcal{I}}, Z, \mathrm{LP}, R\leftarrow$ my slice of the buffers \tcp*{64-byte aligned: no false sharing}
+    \texttt{\#pragma omp for}: Cholesky $\Sigma_k=L_kL_k^\top$ and $c_k$ \tcp*{clusters split among the threads, not the master alone}
     \texttt{\#pragma omp for schedule(static)}\;
     \For(\tcp*[f]{E-step and M-step in ONE pass over $X_p$}){each block $\mathcal{I}$ of $B$ rows of $X_p$}{
       $X^\top_{\mathcal{I}}\leftarrow$ rows of $\mathcal{I}$, transposed ($D\times B$) \tcp*{component $a$ of the $B$ rows contiguous}
       \For{$k\leftarrow 1$ \KwTo $K$}{
-        \For{each tile of 8 rows of $\mathcal{I}$}{
-          solve $L_kz=x_i-\mu_k$ for the 8 rows together \tcp*{8 independent chains in SIMD (TRSM)}
+        \For{each group of 8 rows of $\mathcal{I}$}{
+          solve $L_kz=x_i-\mu_k$ for the 8 rows together \tcp*{8 independent chains in SIMD}
           $\mathrm{LP}_{ik}\leftarrow c_k-\tfrac12\|z\|^2$\;
         }
       }
@@ -492,7 +518,7 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
       \tcp{M-step sums of the block, while $X^\top_{\mathcal{I}}$ is still in the cache}
       \For{$k\leftarrow 1$ \KwTo $K$}{
         $N_k\mathrel{+}=\sum_{i\in\mathcal{I}}R_{ki}$; $S_{ka}\mathrel{+}=\sum_{i\in\mathcal{I}}R_{ki}x_{ia}$\;
-        $Q_{k,ab}\mathrel{+}=\sum_{i\in\mathcal{I}}(R_{ki}x_{ia})\,x_{ib}$ for $b\le a$ \tcp*{register sum, ONE write per block (SYRK)}
+        $Q_{k,ab}\mathrel{+}=\sum_{i\in\mathcal{I}}(R_{ki}x_{ia})\,x_{ib}$ for $b\le a$ \tcp*{register sum, ONE write per block}
       }
     }
   }
@@ -504,26 +530,26 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
   $\mathcal{L}_{\mathrm{prev}}\leftarrow\mathcal{L}$\;
 }
 \lIf{$T_{\max}$ reached}{one more fused pass and its \texttt{MPI\_Allreduce}($\ell$)}
-\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0)\;
+\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0) \tcp*{only for the evaluation, not timed}
 \caption{Optimization 1 MPI+OpenMP, full model (rank $p$)}
 \label{alg:opt1-full}
 \end{algorithm}
 
 \subsection{Optimization 2, Full Model: Communication}
-Optimization~2 of the full model starts from \vbase{} full, as Optimization~2 of the diagonal model starts from \vbase{} diagonal, and changes only the communication: the computation (E-step with the Cholesky factorizations, M-step loop over the rows, update of the parameters, initialization) is the one of Algorithm~\ref{alg:base-full}, line by line. The comparison with \vbase{} isolates the effect of the communication alone; Optimization~1 is a separate optimization of the computation and is not included.
+Optimization~2 of the full model applies the same ideas as Optimization~2 of the diagonal model (Section~\ref{sec:opt2-diag}) and changes only the communication: the computation stays the one of Algorithm~\ref{alg:base-full}. In addition, it reduces the size of the message. The M-step updates every covariance $\Sigma_k$ from the sum $Q_k=\sum_i r_{ik}x_ix_i^\top$, one $D\times D$ matrix per cluster. Of every $Q_k$, Optimization~2 sends only the lower triangle, that is, about half of the values.
 \begin{itemize}
-\item \emph{One collective call per iteration.} As in the diagonal model, the M-step loop over the rows moves before the convergence test, the local log-likelihood $\ell$ travels in one extra slot at the end of the buffer of the sums, and the whole buffer is reduced with a single \texttt{MPI\_Allreduce} instead of two.
-\item \emph{Packed lower triangle.} The M-step loop accumulates only the lower triangle ($b\le a$) of each $\sum_i r_{ik}x_ix_i^\top$, but \vbase{} reduces the whole $KD^2$ array, half of it zeros. Optimization~2 copies the triangle row by row into a separate communication buffer $[N_k\,|\,S\,|\,\mathrm{tril}(Q)\,|\,\ell]$ of $K+KD+KD(D+1)/2+1$ doubles, reduces it and copies it back into acc. With $K=6$, $D=50$ the sums of $\Sigma_k$ go from 15\,000 doubles (120~KB) to 7\,650 (61~KB).
-\item \emph{Why it helps.} One latency and one synchronization point per iteration instead of two, as in the diagonal model; in addition, unlike the diagonal messages, the full message grows as $KD^2$, so the bandwidth term also counts and the packing halves it (with Rabenseifner's algorithm for long messages the cost is about $2\lg P\,\alpha+2n\beta+n\gamma$~\cite{thakur}: halving $n$ halves the last two terms). The gain is expected where the communication matters (several nodes, small datasets with short iterations); with one rank or on large datasets it should be close to $1\times$.
-\item \emph{What it costs.} To send $\ell$ with the sums, the local sums must be computed before the convergence test: on the last iteration of a converged run they are computed and then thrown away, i.e. one extra M-step loop per run ($O(n_pKD^2)$, out of tens or hundreds of iterations), as in the diagonal model. The pack and unpack copies cost $O(KD^2)$ per iteration, negligible against the loops over the rows, and are counted in $t_{\mathrm{comm}}$.
-\item \emph{Same result.} The global $\mathcal{L}$ of iteration $t$ is computed from the same parameters as in \vbase{}, so the convergence test takes the same decision at the same iteration; when the run has converged the received sums are not applied. With one rank the result is bitwise identical to \vbase{}; with more ranks MPI may choose a different reduction algorithm for the different message size (MPI libraries select the algorithm by message size~\cite{thakur}), which changes the order of the sums (last-digit rounding).
+\item \emph{One collective call per iteration.} As in the diagonal model, $\ell$ travels at the end of the buffer of the sums, and a single \texttt{MPI\_Allreduce} replaces the two of \vbase{}.
+\item \emph{Only the lower triangle.} The sums $\sum_i r_{ik}x_ix_i^\top$ form a symmetric matrix, so the lower triangle is enough, and it is the only part computed by the M-step. \vbase{}, instead, sends all the $KD^2$ positions, half of which are zeros. Optimization~2 copies the triangle into a smaller buffer, reduces it and then copies it back into acc. With $K=6$ and $D=50$ the message goes from about 120~KB to 61~KB.
+\item \emph{Why it helps.} One latency and one wait for the slowest rank are saved per iteration, as in the diagonal model. In addition, the message of the full model is large, and for large messages the transfer time grows with the size~\cite{thakur}: halving the message roughly halves this part of the cost. The gain is expected with several nodes and short iterations. With a single rank, or with large datasets, it should be close to $1\times$.
+\item \emph{Cost and result.} Optimization~2 has two small extra costs. The first is the same as in the diagonal model: to send $\ell$ together with the sums, the sums must be computed before the convergence test. In the last iteration, therefore, they are computed but not used. The second concerns only the full model: at every iteration the lower triangle must be copied into the communication buffer before sending, and copied back into acc after the reduction. These copies cost $O(KD^2)$ operations per iteration, much less than the loops over the rows, and they are counted in the communication time $t_{\mathrm{comm}}$. The result, instead, does not change: the iterations and the final $\mathcal{L}$ are the same as in \vbase{}. With several ranks there can only be differences in the last digit. MPI, in fact, may add the contributions of the ranks in a different order, and with floating-point numbers the order of the additions changes the rounding.
 \end{itemize}
-The complete execution sequence is outlined in Algorithm~\ref{alg:opt2-full}. Compared with Algorithm~\ref{alg:base-full}, the M-step loop moves before the convergence test and the two collective calls become one packed call; the loops over the rows are unchanged.
+Algorithm~\ref{alg:opt2-full} outlines the complete execution sequence. Compared with Algorithm~\ref{alg:base-full}, the M-step loop moves before the convergence test, and the two collective calls become a single packed call. The loops over the rows are unchanged.
 
 \begin{algorithm}[H]
 \footnotesize
 \DontPrintSemicolon
 \SetAlgoLined
+
 \KwIn{file of $X$, $K$, seed, $\varepsilon$, $T_{\max}$; rank $p$ of $P$, $T$ threads per rank}
 \KwOut{$\pi,\mu,\Sigma$ and $\mathcal{L}$ (on every rank); labels (on rank 0)}
 read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarrow I$)\;
@@ -547,34 +573,43 @@ $M\leftarrow K+KD+KD(D+1)/2+1$ \tcp*{size of the communication buffer cbuf}
 \label{alg:opt2-full}
 \end{algorithm}
 
+\par\medskip\noindent\textcolor{red}{\textbf{[DONE UNTIL HERE (Mike, 2026-11-29).]}}\par\medskip
+
 \subsection{Data Dependence Analysis}\label{sec:deps}
-A parallel loop gives the same result as the sequential one only if the parallel execution does not break a data dependence between its statements. For every OpenMP loop of the six MPI+OpenMP programs we applied the three steps of the methodology of the course, taken from Chandra et al.~\cite{chandra}: detection, classification and removal.
+A parallel loop gives the same result as the sequential one only if the parallel execution does not break a data dependence between its statements. For every OpenMP loop of the six MPI+OpenMP programs the three steps of the methodology of the course, taken from Chandra et al.~\cite{chandra}, have been applied: detection, classification and removal.
 
 \paragraph{Definitions}
 \begin{itemize}
-\item \emph{Data dependence.} Two statements access the same memory location and at least one of them writes it. Two statements with a dependence cannot run in parallel: their order would be decided by the threads, not by the program (a \emph{data race}).
-\item \emph{Loop-carried or not.} The iterations of a parallel loop run in parallel, but the statements of one iteration run in order. What matters is therefore a dependence between statements of \emph{different} iterations of the loop, called \emph{loop-carried}. A dependence inside the same iteration is \emph{non loop-carried} and needs no treatment. Both kinds can coexist in the same loop.
-\item \emph{Kind of dataflow.} Let $S_1$ come before $S_2$ in the serial execution, both on the same location. If $S_1$ writes and $S_2$ reads, it is a \emph{flow} dependence (true dependence, the hardest to remove); if $S_1$ reads and $S_2$ writes, an \emph{anti} dependence; if both write, an \emph{output} dependence.
+\item \emph{Data dependence.} Two statements access the same memory location, and at least one of them writes it. Two statements with a dependence cannot be executed in parallel. Their order, in fact, would be decided by the threads and not by the program (a \emph{data race}).
+\item \emph{Loop-carried or not.} The iterations of a parallel loop are executed in parallel, but the statements of one iteration are executed in order. What matters is therefore a dependence between statements of \emph{different} iterations of the loop, called \emph{loop-carried}. A dependence inside the same iteration is \emph{non loop-carried} and needs no treatment. Both kinds can coexist in the same loop.
+\item \emph{Kind of dependence.} Let $S_1$ come before $S_2$ in the serial execution, both on the same location. If $S_1$ writes and $S_2$ reads, it is a \emph{flow} dependence: the true dependence, the hardest to remove. If $S_1$ reads and $S_2$ writes, it is an \emph{anti} dependence. If both write, it is an \emph{output} dependence.
 \end{itemize}
 
-\paragraph{Detection} For every loop we examined every variable written in it, following the whole dynamic extent of the loop, i.e.\ also the functions it calls (\texttt{log\_sum\_exp}, \texttt{exp}, \texttt{log}, \texttt{gmm\_full\_factorize}, \texttt{gmm\_cholesky} and the block kernels of Optimization~1 full): none of them has static or global variables, and they write only through their arguments. A variable needs no further analysis in three cases:
+\paragraph{Detection} For every loop, every variable written inside it was examined. The analysis follows the whole dynamic extent of the loop, that is, also the functions it calls: \texttt{log\_sum\_exp}, \texttt{exp}, \texttt{log}, \texttt{gmm\_full\_factorize}, \texttt{gmm\_cholesky} and the block kernels of Optimization~1 full. None of these functions has static or global variables, and all of them write only through their arguments. A variable needs no further analysis in three cases:
 \begin{itemize}
-\item it is only read in the loop: the data $X$, the parameters and, in \vbase{} and in Optimization~2, the cluster terms ($1/\sigma^2_{kd}$, $L_k$, $c_k$), computed by the master thread before the loop (in the full model this includes the $K$ Cholesky factorizations);
+\item it is only read in the loop. This is the case of the data $X$, of the parameters and, in \vbase{} and in Optimization~2, of the cluster terms ($1/\sigma^2_{kd}$, $L_k$, $c_k$), computed by the master thread before the loop. In the full model these include the $K$ Cholesky factorizations;
 \item it is declared inside the loop body (distances, \texttt{lse}, pointers to the current row): every iteration has its own copy;
-\item every element is written by exactly one iteration: the responsibilities of row $i$ inside the E-step loop, and the labels of row $i$.
+\item every element of it is written by a single iteration: the responsibilities of row $i$ in the E-step loop, and the labels of row $i$.
 \end{itemize}
 All the other written variables appear in the tables.
 
-\paragraph{How to read the tables} Tables~\ref{tab:dep-base-diag}--\ref{tab:dep-opt2-full} give, for every program, its dependences in the format of the course: the memory location; the earlier and the later statement, each with its line in the source file, its iteration and its access; whether the dependence is loop-carried; its kind of dataflow. A last column, \emph{Removal}, adds the third step: how the program handles the dependence. Every block of rows is one loop. The column \emph{Iter.} names the loop that carries the dependence: $i$ for the rows, blk for the blocks of Optimization~1 full, $k$ for the clusters, $t$ for the EM iterations, $a$ and $(i,j)$ for the inner loops of the forward substitution and of the Cholesky factorization; ``loop-carried: yes'' refers to that loop. A dependence between two different loops is marked ``no'': the later statement belongs to another loop, which starts only when the earlier one has ended.
+\paragraph{How to read the tables} Tables~\ref{tab:dep-base-diag}--\ref{tab:dep-opt2-full} give the dependences of every program, in the format of the course. For every dependence they give:
+\begin{itemize}
+\item the memory location;
+\item the earlier and the later statement, each with its line in the source file, its iteration and its access;
+\item whether the dependence is loop-carried;
+\item its kind of dataflow.
+\end{itemize}
+A last column, \emph{Removal}, adds the third step: how the program handles the dependence. Every group of the table, separated by a horizontal line, corresponds to one loop. The column \emph{Iter.} names the loop that carries the dependence: $i$ for the rows, blk for the blocks of Optimization~1 full, $k$ for the clusters, $t$ for the EM iterations. Finally, $a$ and $(i,j)$ name the inner loops of the forward substitution and of the Cholesky factorization. ``Loop-carried: yes'' refers to that loop. A dependence between two different loops is marked ``no''. The later statement, in fact, belongs to another loop, which starts only when the first one has ended.
 
 \paragraph{Removal} Every dependence of the tables falls in one of four cases.
 \begin{itemize}
-\item \emph{Privatization}, for the anti and output dependences on the scratch buffers that every iteration writes again: the log-densities \texttt{logp}, $z$ and \texttt{buf}, and in Optimization~1 full the block buffers \texttt{Xt}, \texttt{LP}, \texttt{R} and \texttt{Zt} (reused as \texttt{RX}). Every thread has its own slice of the buffer, or its own local array, so two threads never write the same location; the dependence remains only between iterations of the same thread, which run in order.
-\item \emph{Reduction}, for the flow dependences of the sums ($\mathcal{L}$ and \texttt{acc} $=[N_k\,|\,S\,|\,Q]$): every thread accumulates in a private copy and OpenMP adds the copies at the end of the loop (\texttt{reduction(+:ll)}, and the array reduction \texttt{reduction(+:acc[:len])}); between the ranks the same sums are added by \texttt{MPI\_Allreduce}. In Optimization~1 full the sums over the rows of a block (\texttt{nk}, \texttt{s1}, \texttt{s2}) are SIMD reductions (\texttt{omp simd reduction}), which let the compiler vectorize them. Only the order of the additions changes, so the results differ only by rounding.
-\item \emph{End of a loop}, for the flow dependences between two loops. In \vbase{} and in Optimization~2 the E-step loop writes the responsibilities $r$ and the M-step loop reads them: they are two separate \texttt{parallel for}, and at the end of the first one all the threads join, so the M-step starts only when $r$ is complete. In Optimization~1 the two loops are in the same parallel region, and the implicit barrier at the end of the first \texttt{omp for} plays the same role for the cluster terms.
-\item \emph{Not removable}, for three recurrences. (1) The EM loop: iteration $t+1$ needs the parameters computed at iteration $t$, so it stays sequential and the parallelism is inside one iteration. (2) The forward substitution $L_kz=x_i-\mu_k$ of the full model: $z_a$ needs $z_0,\dots,z_{a-1}$. (3) The Cholesky factorization: the element $(i,j)$ of $L_k$ needs the elements already computed in the rows $i$ and $j$. The last two are inside \emph{one} iteration of the parallel loop (one row, one block, one cluster): for the parallel loop they are not loop-carried and do not prevent its parallelization, they only keep the inner loop sequential. Optimization~1 full also finds parallelism around them: it solves 8 independent rows of a block together, one per SIMD lane, and it splits the $K$ factorizations among the threads, each of which writes only its own $L_k$.
+\item \emph{Privatization}, for the anti and output dependences on the scratch buffers that every iteration writes again. They are the log-densities \texttt{logp}, $z$ and \texttt{buf} and, in Optimization~1 full, the block buffers \texttt{Xt}, \texttt{LP}, \texttt{R} and \texttt{Zt} (reused as \texttt{RX}). Every thread has its own slice of the buffer, or its own local array, so two threads never write the same location. The dependence remains only between iterations of the same thread, which are executed in order.
+\item \emph{Reduction}, for the flow dependences of the sums ($\mathcal{L}$ and \texttt{acc} $=[N_k\,|\,S\,|\,Q]$). Every thread accumulates in a private copy, and OpenMP adds the copies at the end of the loop (\texttt{reduction(+:ll)} and the array reduction \texttt{reduction(+:acc[:len])}). Between the ranks, the same sums are added by \texttt{MPI\_Allreduce}. In Optimization~1 full the sums over the rows of a block (\texttt{nk}, \texttt{s1}, \texttt{s2}) are SIMD reductions (\texttt{omp simd reduction}), which let the compiler vectorize them. Only the order of the additions changes, so the results differ only by rounding.
+\item \emph{End of a loop}, for the flow dependences between two loops. In \vbase{} and in Optimization~2 the E-step loop writes the responsibilities $r$, and the M-step loop reads them. They are two separate \texttt{parallel for}, and at the end of the first one all the threads join. The M-step therefore starts only when $r$ is complete. In Optimization~1 the two loops are in the same parallel region. Here the implicit barrier at the end of the first \texttt{omp for} plays the same role for the cluster terms.
+\item \emph{Not removable}, for three recurrences. (1) The EM loop: iteration $t+1$ needs the parameters computed at iteration $t$. The loop therefore stays sequential, and the parallelism is inside one iteration. (2) The forward substitution $L_kz=x_i-\mu_k$ of the full model: $z_a$ needs $z_0,\dots,z_{a-1}$. (3) The Cholesky factorization: the element $(i,j)$ of $L_k$ needs the elements already computed in rows $i$ and $j$. The last two recurrences are inside \emph{one} iteration of the parallel loop (one row, one block, one cluster). For the parallel loop they are not loop-carried, so they do not prevent its parallelization: they only keep the inner loop sequential. Optimization~1 full also finds parallelism around them. It solves 8 independent rows of a block together, one per SIMD lane. It also splits the $K$ factorizations among the threads, and every thread writes only its own $L_k$.
 \end{itemize}
-No dependence was found unhandled, so no change to the code was needed. The correctness check of Section~\ref{sec:method} agrees: in all the runs the parallel versions reach the same iterations as \vseq{} and the log-likelihood differs by less than $10^{-8}$ (rounding), while a data race would give random and much larger differences.
+No dependence was left unhandled, so no change to the code was needed. The correctness check of Section~\ref{sec:method} confirms it. In all the runs the parallel versions reach the same iterations as \vseq{}, and the log-likelihood differs by less than $10^{-8}$ (rounding). A data race, instead, would give random and much larger differences.
 
 \begin{table}[H]
 \centering
@@ -1303,10 +1338,12 @@ The measurements on up to 4 nodes (32 cores) of the HPC3 cluster (2 nodes, 16 co
 \bibitem{lee2016} S. X. Lee, K. L. Leemaqz, G. J. McLachlan, \href{https://arxiv.org/abs/1606.02054}{\textcolor{blue}{``A simple multithreaded implementation of the EM algorithm for mixture models''}}, arXiv:1606.02054, 2016.
 \bibitem{lee2020} S. X. Lee, G. J. McLachlan, K. L. Leemaqz, \href{https://arxiv.org/abs/2005.06848}{\textcolor{blue}{``Multi-node EM algorithm for finite mixture models''}}, arXiv:2005.06848, 2020.
 \bibitem{machlica} L. Machlica, J. Van\v{e}k, Z. Zaj\'{i}c, \href{https://doi.org/10.1109/PDCAT.2011.40}{\textcolor{blue}{``Fast estimation of Gaussian mixture model parameters on GPU using CUDA''}}, in \emph{Proc. PDCAT}, IEEE, 2011, pp.~167--172.
+\bibitem{flynn} M. J. Flynn, \href{https://doi.org/10.1109/PROC.1966.5273}{\textcolor{blue}{``Very high-speed computing systems''}}, \emph{Proceedings of the IEEE}, vol.~54, no.~12, pp.~1901--1909, 1966.
 \bibitem{yin} J. Yin, Y. Zhang, L. Gao, \href{https://doi.org/10.1016/j.jpdc.2017.07.005}{\textcolor{blue}{``Accelerating distributed Expectation--Maximization algorithms with frequent updates''}}, \emph{J. Parallel Distrib. Comput.}, vol.~111, pp.~65--75, 2018.
 \bibitem{srivastava} S. Srivastava, G. DePalma, C. Liu, \href{https://arxiv.org/abs/1806.07533}{\textcolor{blue}{``An asynchronous distributed expectation maximization algorithm for massive data: the DEM algorithm''}}, arXiv:1806.07533, 2018.
 \bibitem{thakur} R. Thakur, R. Rabenseifner, W. Gropp, \href{https://doi.org/10.1177/1094342005051521}{\textcolor{blue}{``Optimization of collective communication operations in MPICH''}}, \emph{Int. J. High Perform. Comput. Appl.}, vol.~19, no.~1, pp.~49--66, 2005.
 \bibitem{sklearn} scikit-learn developers, \href{https://scikit-learn.org/stable/modules/generated/sklearn.mixture.GaussianMixture.html}{\textcolor{blue}{\texttt{sklearn.mixture.GaussianMixture}}} (parameter \texttt{reg\_covar}, default $10^{-6}$), online documentation.
+\bibitem{foster} I. Foster, \href{https://www.mcs.anl.gov/~itf/dbpp/}{\textcolor{blue}{\emph{Designing and Building Parallel Programs: Concepts and Tools for Parallel Software Engineering}}}, Addison-Wesley, 1995.
 \bibitem{byu} BYU CS584 course project, \href{https://faculty.cs.byu.edu/~snell/Classes/CS584/projectsF98/serr/PEMpaper.html}{\textcolor{blue}{``A parallel implementation of the Expectation Maximization algorithm''}}, Brigham Young University, 1998.
 \bibitem{hubert} L. Hubert, P. Arabie, \href{https://doi.org/10.1007/BF01908075}{\textcolor{blue}{``Comparing partitions''}}, \emph{Journal of Classification}, vol.~2, no.~1, pp.~193--218, 1985.
 \bibitem{schwarz} G. Schwarz, \href{https://doi.org/10.1214/aos/1176344136}{\textcolor{blue}{``Estimating the dimension of a model''}}, \emph{The Annals of Statistics}, vol.~6, no.~2, pp.~461--464, 1978.
