@@ -1010,47 +1010,58 @@ What it tests & correctness & \begin{tabular}[t]{@{}l@{}}slow convergence, choic
 \end{tabular}
 \end{table}
 
-\par\medskip\noindent\textcolor{red}{\textbf{[DONE UNTIL HERE (Mike).]}}\par\medskip
 
 \paragraph{Strong scaling} (Table~\ref{tab:strong}).
 \begin{itemize}
-\item The same file is run on 1 to 32 cores (up to 4 nodes $\times$ 8 cores). The figures use the files with $N=2\,000\,000$ (\texttt{\_p08}) and $N=4\,000\,000$ (\texttt{\_p16}) rows, plus \texttt{brainweb}. Table~\ref{tab:strong} shows the \texttt{\_p16} files.
-\item The work per core $NKD/C$ is an operation count, not a measured time.
+\item \emph{Idea.} In the strong scaling the file stays the same and only the cores grow. Every core therefore has fewer rows.
+\item \emph{Cores.} The same file is run on 1 to 32 cores, that is, up to 4 nodes of 8 cores.
+\item \emph{Files used.} The figures use the files \texttt{\_p08} ($N=2\,000\,000$ rows) and \texttt{\_p16} ($N=4\,000\,000$ rows), plus \texttt{brainweb}. Table~\ref{tab:strong} shows the \texttt{\_p16} files.
+\item \emph{Work per core.} In the diagonal model it is $NKD/C$. In the full model it is about $D$ times larger, $NKD^2/C$, for the same $N$, $K$ and $C$. It is an operation count.
 \end{itemize}
 
 \begin{table}[H]
 \centering
-\caption{Strong scaling on the \texttt{\_p16} files (fixed $N = 4\,000\,000$): data per core and work per core $N \cdot K \cdot D / C$ on $C=P\cdot T$ total cores (MPI ranks $\times$ OpenMP threads). The work is an operation count proportional to the cost of an iteration, not a measured time.}
+\caption{Strong scaling on the \texttt{\_p16} files (fixed $N = 4\,000\,000$), on $C=P\cdot T$ total cores (MPI ranks $\times$ OpenMP threads): data per core and work per core in the two models, $N K D / C$ in the diagonal one and $N K D^2 / C$ in the full one. The work is an operation count, proportional to the cost of an iteration. It is not a measured time.}
 \label{tab:strong}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{rrrrrrrr}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{rrrrrrrrrrr}
 \toprule
- & & \multicolumn{3}{c}{\textbf{Data per core}} & \multicolumn{3}{c}{\textbf{Work per core ($N K D / C$)}} \\
-\cmidrule(lr){3-5} \cmidrule(lr){6-8}
-\textbf{$C$} & \textbf{Rows/core} & \texttt{clean} & \texttt{overlap} & \texttt{rare} & \texttt{clean} & \texttt{overlap} & \texttt{rare} \\
+ & & \multicolumn{3}{c}{\textbf{Data per core}} & \multicolumn{3}{c}{\textbf{Work per core, diagonal}} & \multicolumn{3}{c}{\textbf{Work per core, full}} \\
+ & & & & & \multicolumn{3}{c}{($N K D / C$)} & \multicolumn{3}{c}{($N K D^2 / C$)} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11}
+\textbf{$C$} & \textbf{Rows/core} & \texttt{clean} & \texttt{overlap} & \texttt{rare} & \texttt{clean} & \texttt{overlap} & \texttt{rare} & \texttt{clean} & \texttt{overlap} & \texttt{rare} \\
 \midrule
-1  & 4\,000\,000 & 320 MB & 640 MB & 1\,600 MB & $1.6 \cdot 10^8$ & $4.0 \cdot 10^8$ & $1.2 \cdot 10^9$ \\
-2  & 2\,000\,000 & 160 MB & 320 MB & 800 MB    & $8.0 \cdot 10^7$ & $2.0 \cdot 10^8$ & $6.0 \cdot 10^8$ \\
-4  & 1\,000\,000 & 80 MB  & 160 MB & 400 MB    & $4.0 \cdot 10^7$ & $1.0 \cdot 10^8$ & $3.0 \cdot 10^8$ \\
-8  & 500\,000    & 40 MB  & 80 MB  & 200 MB    & $2.0 \cdot 10^7$ & $5.0 \cdot 10^7$ & $1.5 \cdot 10^8$ \\
-16 & 250\,000    & 20 MB  & 40 MB  & 100 MB    & $1.0 \cdot 10^7$ & $2.5 \cdot 10^7$ & $7.5 \cdot 10^7$ \\
-32 & 125\,000    & 10 MB  & 20 MB  & 50 MB     & $5.0 \cdot 10^6$ & $1.25 \cdot 10^7$ & $3.75 \cdot 10^7$ \\
+1 & 4\,000\,000 & 320 MB & 640 MB & 1\,600 MB & $1.6 \cdot 10^{8}$ & $4.0 \cdot 10^{8}$ & $1.2 \cdot 10^{9}$ & $1.6 \cdot 10^{9}$ & $8.0 \cdot 10^{9}$ & $6.0 \cdot 10^{10}$ \\
+2 & 2\,000\,000 & 160 MB & 320 MB & 800 MB & $8.0 \cdot 10^{7}$ & $2.0 \cdot 10^{8}$ & $6.0 \cdot 10^{8}$ & $8.0 \cdot 10^{8}$ & $4.0 \cdot 10^{9}$ & $3.0 \cdot 10^{10}$ \\
+4 & 1\,000\,000 & 80 MB & 160 MB & 400 MB & $4.0 \cdot 10^{7}$ & $1.0 \cdot 10^{8}$ & $3.0 \cdot 10^{8}$ & $4.0 \cdot 10^{8}$ & $2.0 \cdot 10^{9}$ & $1.5 \cdot 10^{10}$ \\
+8 & 500\,000 & 40 MB & 80 MB & 200 MB & $2.0 \cdot 10^{7}$ & $5.0 \cdot 10^{7}$ & $1.5 \cdot 10^{8}$ & $2.0 \cdot 10^{8}$ & $1.0 \cdot 10^{9}$ & $7.5 \cdot 10^{9}$ \\
+16 & 250\,000 & 20 MB & 40 MB & 100 MB & $1.0 \cdot 10^{7}$ & $2.5 \cdot 10^{7}$ & $7.5 \cdot 10^{7}$ & $1.0 \cdot 10^{8}$ & $5.0 \cdot 10^{8}$ & $3.75 \cdot 10^{9}$ \\
+32 & 125\,000 & 10 MB & 20 MB & 50 MB & $5.0 \cdot 10^{6}$ & $1.25 \cdot 10^{7}$ & $3.75 \cdot 10^{7}$ & $5.0 \cdot 10^{7}$ & $2.5 \cdot 10^{8}$ & $1.875 \cdot 10^{9}$ \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
+
 
 \paragraph{Sweeps over $K$ and $D$}\label{sec:sweeps} (Table~\ref{tab:sweeps}).
 \begin{itemize}
-\item \emph{Purpose.} The sweeps check in practice the cost per iteration of Table~\ref{tab:models}: $O(NKD)$ in the diagonal model and $O(NKD^2)$ in the full one. Across the three profiles $K$, $D$ and the data all change together. In a sweep, instead, only one parameter changes, while $N$ and the layout stay fixed. On a log-log plot of the time per iteration the expected slopes are 1 in $K$ for both models, and 1 (diagonal) or 2 (full) in $D$.
-\item \emph{Sweep over $K$.} The same file \texttt{synth\_clean\_p01} ($N=250\,000$, $D=10$, 4 true clusters) is run with $K\in\{2,4,8,16,32,64\}$. The number of iterations changes with $K$. For this reason the time \emph{per iteration} is measured, which does not depend on how many iterations a run makes.
-\item {\sloppy \emph{Sweep over $D$.} Five files \texttt{synth\_sweep\_d}$D$, with $D\in\{5,10,20,35,50\}$. They have the parameters of \texttt{synth\_clean}: 4 balanced clusters, $\delta=6.0$, diagonal covariance, no outliers, skewness or clipping. The columns beyond the 20th are the generic biomarkers. They are run with $K=4$ and $N=250\,000$, and generated deterministically (seed 42).\par}
-\item \emph{Runs.} All the eight versions are run: \vseq{}, \vbase{}, Optimization~1 and Optimization~2, in the diagonal and in the full model. The MPI+OpenMP versions use one fixed layout (1 node, 1 rank $\times$ 8 threads, \texttt{pack:excl}). Every point is repeated 3 times. Only the time is measured, not the memory use.
+\item \emph{Idea.} A sweep changes only one parameter at a time, $K$ or $D$. The file always has $N=250\,000$ rows, and the layout stays fixed.
+\item \emph{Purpose.} In this way the cost per iteration of Table~\ref{tab:models} is checked in practice: $O(NKD)$ in the diagonal model and $O(NKD^2)$ in the full one. The three profiles are not enough. From \texttt{synth\_clean} to \texttt{synth\_overlap} to \texttt{synth\_rare}, $K$ (4, 5, 6), $D$ (10, 20, 50) and the shape of the data (overlap, correlations, outliers) all change together. If the time changes, it is not possible to say which of these changes caused it.
+\item \emph{What is expected.} If $K$ doubles, the time per iteration must double, in both models. If $D$ doubles, it must double in the diagonal model and quadruple in the full one. On a log-log plot (logarithmic scale on both axes) this shows up as a straight line: its slope is 1 when the time doubles, and 2 when it quadruples.
+\item {\sloppy \emph{Sweep over $K$.} The same file is always used, \texttt{synth\_clean\_p01} ($D=10$, 4 true clusters), with $K\in\{2,4,8,16,32,64\}$. The number of iterations changes with $K$, so the time \emph{per iteration} is measured.\par}
+\item {\sloppy \emph{Sweep over $D$.} Five files are used, one for every $D\in\{5,10,20,35,50\}$: from \texttt{synth\_sweep\_d005\_p01} to \texttt{synth\_sweep\_d050\_p01}. They are generated like \texttt{synth\_clean}, and only $D$ changes: 4 balanced clusters, $\delta=6.0$, diagonal covariance, no outliers, skewness or clipping. When $D$ exceeds 20, the extra columns are the generic biomarkers. All the files are run with $K=4$ and are generated deterministically (seed 42).\par}
+\item \emph{Runs.} All the eight versions are run, that is, the four versions in the diagonal and in the full model:
+\begin{itemize}
+\item \vseq{} runs on 1 core;
+\item \vbase{}, Optimization~1 and Optimization~2 all run with the same layout: 1 node, 1 rank $\times$ 8 threads, \texttt{pack:excl}.
+\end{itemize}
+Every point is repeated 3 times. Only the time is measured, not the memory.
 \end{itemize}
 
 \begin{table}[H]
 \centering
-\caption{Sweeps over $K$ and $D$ ($N=250\,000$, 1 node). The work is an operation count proportional to the cost of an iteration, not a measured time. Size of the data files: $8+8ND$ bytes, plus a labels file of 1 MB for every file.}
+\caption{Sweeps over $K$ and $D$ ($N=250\,000$, 1 node): size of the data and work per iteration in the two models. The work is an operation count, proportional to the cost of an iteration. It is not a measured time. Every data file takes $8+8ND$ bytes, and its labels file 1 MB.}
 \label{tab:sweeps}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -1059,17 +1070,25 @@ What it tests & correctness & \begin{tabular}[t]{@{}l@{}}slow convergence, choic
 \textbf{Sweep} & \textbf{File} & \textbf{Value} & \textbf{Data} & \textbf{Work, diagonal} & \textbf{Work, full} \\
  & & & & ($NKD$) & ($NKD^2$) \\
 \midrule
-$K$ ($D=10$) & \texttt{synth\_clean\_p01} & $K=2$  & 20 MB & $5.0\cdot10^6$ & $5.0\cdot10^7$ \\
+$K$ ($D=10$) & \texttt{synth\_clean\_p01} & $K=2$ & 20 MB & $5.0\cdot10^6$ & $5.0\cdot10^7$ \\
+             &                            & $K=4$ & 20 MB & $1.0\cdot10^7$ & $1.0\cdot10^8$ \\
+             &                            & $K=8$ & 20 MB & $2.0\cdot10^7$ & $2.0\cdot10^8$ \\
+             &                            & $K=16$ & 20 MB & $4.0\cdot10^7$ & $4.0\cdot10^8$ \\
+             &                            & $K=32$ & 20 MB & $8.0\cdot10^7$ & $8.0\cdot10^8$ \\
              &                            & $K=64$ & 20 MB & $1.6\cdot10^8$ & $1.6\cdot10^9$ \\
 \midrule
-$D$ ($K=4$)  & \texttt{synth\_sweep\_d005} & $D=5$  & 10 MB  & $5.0\cdot10^6$ & $2.5\cdot10^7$ \\
-             & \texttt{synth\_sweep\_d010} & $D=10$ & 20 MB  & $1.0\cdot10^7$ & $1.0\cdot10^8$ \\
-             & \texttt{synth\_sweep\_d020} & $D=20$ & 40 MB  & $2.0\cdot10^7$ & $4.0\cdot10^8$ \\
-             & \texttt{synth\_sweep\_d035} & $D=35$ & 70 MB  & $3.5\cdot10^7$ & $1.2\cdot10^9$ \\
-             & \texttt{synth\_sweep\_d050} & $D=50$ & 100 MB & $5.0\cdot10^7$ & $2.5\cdot10^9$ \\
+$D$ ($K=4$)  & \texttt{synth\_sweep\_d005\_p01} & $D=5$  & 10 MB  & $5.0\cdot10^6$ & $2.5\cdot10^7$ \\
+             & \texttt{synth\_sweep\_d010\_p01} & $D=10$ & 20 MB  & $1.0\cdot10^7$ & $1.0\cdot10^8$ \\
+             & \texttt{synth\_sweep\_d020\_p01} & $D=20$ & 40 MB  & $2.0\cdot10^7$ & $4.0\cdot10^8$ \\
+             & \texttt{synth\_sweep\_d035\_p01} & $D=35$ & 70 MB  & $3.5\cdot10^7$ & $1.225\cdot10^9$ \\
+             & \texttt{synth\_sweep\_d050\_p01} & $D=50$ & 100 MB & $5.0\cdot10^7$ & $2.5\cdot10^9$ \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+
+\par\medskip\noindent\textcolor{red}{\textbf{[DONE UNTIL HERE (Mike).]}}\par\medskip
+
 
 \subsection{Validation of the Clustering}\label{sec:validation}
 The performance study is meaningful only if the fast code also gives a correct clustering. Figures~\ref{fig:c1}, \ref{fig:c2} and~\ref{fig:c6} check this on two real and two synthetic datasets, with $K$ equal to the number of true classes; all the plots are generated from the logs by \texttt{src/plots-generate/plots-cluster.py}. The limits that they show are discussed with each figure below.

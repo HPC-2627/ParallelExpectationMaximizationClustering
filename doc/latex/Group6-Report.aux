@@ -124,93 +124,93 @@
 \@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-C}0e}Weak scaling files}{29}{paragraph.3.3.0.5}\protected@file@percent }
 \@writefile{lot}{\contentsline {table}{\numberline {XII}{\ignorespaces Weak scaling: rows and size of the files for every profile, run on $C=P\cdot T$ total cores. $N_0 = 250\,000$ is the number of rows per core. The labels file takes $4N$ bytes (one \texttt  {int} per row). MB $= 10^6$ bytes.}}{29}{table.caption.17}\protected@file@percent }
 \newlabel{tab:weak}{{XII}{29}{Weak scaling: rows and size of the files for every profile, run on $C=P\cdot T$ total cores. $N_0 = 250\,000$ is the number of rows per core. The labels file takes $4N$ bytes (one \texttt {int} per row). MB $= 10^6$ bytes}{table.caption.17}{}}
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-C}0f}Strong scaling}{30}{paragraph.3.3.0.6}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {XIII}{\ignorespaces Strong scaling on the \texttt  {\_p16} files (fixed $N = 4\,000\,000$): data per core and work per core $N \cdot K \cdot D / C$ on $C=P\cdot T$ total cores (MPI ranks $\times $ OpenMP threads). The work is an operation count proportional to the cost of an iteration, not a measured time.}}{30}{table.caption.18}\protected@file@percent }
-\newlabel{tab:strong}{{XIII}{30}{Strong scaling on the \texttt {\_p16} files (fixed $N = 4\,000\,000$): data per core and work per core $N \cdot K \cdot D / C$ on $C=P\cdot T$ total cores (MPI ranks $\times $ OpenMP threads). The work is an operation count proportional to the cost of an iteration, not a measured time}{table.caption.18}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-C}0f}Strong scaling}{29}{paragraph.3.3.0.6}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {XIII}{\ignorespaces Strong scaling on the \texttt  {\_p16} files (fixed $N = 4\,000\,000$), on $C=P\cdot T$ total cores (MPI ranks $\times $ OpenMP threads): data per core and work per core in the two models, $N K D / C$ in the diagonal one and $N K D^2 / C$ in the full one. The work is an operation count, proportional to the cost of an iteration. It is not a measured time.}}{30}{table.caption.18}\protected@file@percent }
+\newlabel{tab:strong}{{XIII}{30}{Strong scaling on the \texttt {\_p16} files (fixed $N = 4\,000\,000$), on $C=P\cdot T$ total cores (MPI ranks $\times $ OpenMP threads): data per core and work per core in the two models, $N K D / C$ in the diagonal one and $N K D^2 / C$ in the full one. The work is an operation count, proportional to the cost of an iteration. It is not a measured time}{table.caption.18}{}}
 \newlabel{sec:sweeps}{{\mbox  {III-C}0g}{30}{Sweeps over $K$ and $D$}{paragraph.3.3.0.7}{}}
 \@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-C}0g}Sweeps over $K$ and $D$}{30}{paragraph.3.3.0.7}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {XIV}{\ignorespaces Sweeps over $K$ and $D$ ($N=250\,000$, 1 node). The work is an operation count proportional to the cost of an iteration, not a measured time. Size of the data files: $8+8ND$ bytes, plus a labels file of 1 MB for every file.}}{30}{table.caption.19}\protected@file@percent }
-\newlabel{tab:sweeps}{{XIV}{30}{Sweeps over $K$ and $D$ ($N=250\,000$, 1 node). The work is an operation count proportional to the cost of an iteration, not a measured time. Size of the data files: $8+8ND$ bytes, plus a labels file of 1 MB for every file}{table.caption.19}{}}
-\citation{schwarz}
-\citation{akaike}
+\@writefile{lot}{\contentsline {table}{\numberline {XIV}{\ignorespaces Sweeps over $K$ and $D$ ($N=250\,000$, 1 node): size of the data and work per iteration in the two models. The work is an operation count, proportional to the cost of an iteration. It is not a measured time. Every data file takes $8+8ND$ bytes, and its labels file 1 MB.}}{31}{table.caption.19}\protected@file@percent }
+\newlabel{tab:sweeps}{{XIV}{31}{Sweeps over $K$ and $D$ ($N=250\,000$, 1 node): size of the data and work per iteration in the two models. The work is an operation count, proportional to the cost of an iteration. It is not a measured time. Every data file takes $8+8ND$ bytes, and its labels file 1 MB}{table.caption.19}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-D}}Validation of the Clustering}{31}{subsection.3.4}\protected@file@percent }
 \newlabel{sec:validation}{{\mbox  {III-D}}{31}{Validation of the Clustering}{subsection.3.4}{}}
 \@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0a}Convergence}{31}{paragraph.3.4.0.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Convergence of EM: log-likelihood per point at every iteration, diagonal vs full.}}{31}{figure.caption.20}\protected@file@percent }
-\newlabel{fig:c1}{{2}{31}{Convergence of EM: log-likelihood per point at every iteration, diagonal vs full}{figure.caption.20}{}}
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0b}Choice of $K$}{31}{paragraph.3.4.0.2}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces BIC and AIC for $K=2,\dots  ,10$ (difference from the best value, lower is better).}}{32}{figure.caption.21}\protected@file@percent }
-\newlabel{fig:c2}{{3}{32}{BIC and AIC for $K=2,\dots ,10$ (difference from the best value, lower is better)}{figure.caption.21}{}}
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0c}Clusters found}{32}{paragraph.3.4.0.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0d}Diagonal or full}{32}{paragraph.3.4.0.4}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces BIC(full) $-$ BIC(diagonal) at the true $K$: below zero the full model fits better.}}{33}{figure.caption.22}\protected@file@percent }
-\newlabel{fig:c6}{{4}{33}{BIC(full) $-$ BIC(diagonal) at the true $K$: below zero the full model fits better}{figure.caption.22}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {IV}Performance Evaluation}{34}{section.4}\protected@file@percent }
-\newlabel{sec:perf}{{IV}{34}{Performance Evaluation}{section.4}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}Datasets Shown and Duration of the Runs}{34}{subsection.4.1}\protected@file@percent }
-\newlabel{sec:shown}{{\mbox  {IV-A}}{34}{Datasets Shown and Duration of the Runs}{subsection.4.1}{}}
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-A}0a}Why synthetic datasets}{34}{paragraph.4.1.0.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-A}0b}Only runs of at least one second}{34}{paragraph.4.1.0.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-A}0c}All the results are kept}{35}{paragraph.4.1.0.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-A}0d}Figures not included}{35}{paragraph.4.1.0.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Execution Time and Throughput}{36}{subsection.4.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-B}0a}Diagonal model}{36}{paragraph.4.2.0.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Strong scaling, diagonal model: time per iteration, dataset fixed.}}{36}{figure.5}\protected@file@percent }
-\newlabel{fig:p4-diag}{{5}{36}{Strong scaling, diagonal model: time per iteration, dataset fixed}{figure.5}{}}
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-B}0b}Full model}{37}{paragraph.4.2.0.2}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Strong scaling, full model: time per iteration, dataset fixed.}}{37}{figure.6}\protected@file@percent }
-\newlabel{fig:p4-full}{{6}{37}{Strong scaling, full model: time per iteration, dataset fixed}{figure.6}{}}
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-B}0c}Throughput: roofline}{38}{paragraph.4.2.0.3}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Roofline of one node (8 cores), diagonal model.}}{38}{figure.7}\protected@file@percent }
-\newlabel{fig:p10-diag}{{7}{38}{Roofline of one node (8 cores), diagonal model}{figure.7}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Roofline of one node (8 cores), full model.}}{39}{figure.8}\protected@file@percent }
-\newlabel{fig:p10-full}{{8}{39}{Roofline of one node (8 cores), full model}{figure.8}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}Strong Scaling: Speedup and Efficiency}{40}{subsection.4.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-C}0a}Diagonal model}{40}{paragraph.4.3.0.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Speedup over \texttt  {baseline-\allowbreak  sequential}{}, diagonal model.}}{40}{figure.9}\protected@file@percent }
-\newlabel{fig:p2-diag}{{9}{40}{Speedup over \vseq {}, diagonal model}{figure.9}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Parallel efficiency (speedup / cores), diagonal model.}}{40}{figure.10}\protected@file@percent }
-\newlabel{fig:p3-diag}{{10}{40}{Parallel efficiency (speedup / cores), diagonal model}{figure.10}{}}
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-C}0b}Full model}{41}{paragraph.4.3.0.2}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Speedup over \texttt  {baseline-\allowbreak  sequential}{}, full model.}}{41}{figure.11}\protected@file@percent }
-\newlabel{fig:p2-full}{{11}{41}{Speedup over \vseq {}, full model}{figure.11}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Parallel efficiency (speedup / cores), full model.}}{41}{figure.12}\protected@file@percent }
-\newlabel{fig:p3-full}{{12}{41}{Parallel efficiency (speedup / cores), full model}{figure.12}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-D}}Gain of the Optimizations over \texttt  {baseline-\allowbreak  MPI-\allowbreak  OpenMP}}{42}{subsection.4.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-D}0a}Diagonal model}{42}{paragraph.4.4.0.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Time of Optimization~1 and~2 over the time of \texttt  {baseline-\allowbreak  MPI-\allowbreak  OpenMP}{} on 32 cores, diagonal model.}}{42}{figure.13}\protected@file@percent }
-\newlabel{fig:p9-diag}{{13}{42}{Time of Optimization~1 and~2 over the time of \vbase {} on 32 cores, diagonal model}{figure.13}{}}
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-D}0b}Full model}{43}{paragraph.4.4.0.2}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {14}{\ignorespaces Time of Optimization~1 and~2 over the time of \texttt  {baseline-\allowbreak  MPI-\allowbreak  OpenMP}{} on 32 cores, full model.}}{43}{figure.14}\protected@file@percent }
-\newlabel{fig:p9-full}{{14}{43}{Time of Optimization~1 and~2 over the time of \vbase {} on 32 cores, full model}{figure.14}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-E}}Communication vs Computation Breakdown}{44}{subsection.4.5}\protected@file@percent }
-\newlabel{sec:breakdown}{{\mbox  {IV-E}}{44}{Communication vs Computation Breakdown}{subsection.4.5}{}}
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-E}0a}Where the time goes}{44}{paragraph.4.5.0.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {15}{\ignorespaces Where the time goes on 1, 8 and 32 cores, diagonal model.}}{44}{figure.15}\protected@file@percent }
-\newlabel{fig:p8-diag}{{15}{44}{Where the time goes on 1, 8 and 32 cores, diagonal model}{figure.15}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {16}{\ignorespaces Where the time goes on 1, 8 and 32 cores, full model.}}{45}{figure.16}\protected@file@percent }
-\newlabel{fig:p8-full}{{16}{45}{Where the time goes on 1, 8 and 32 cores, full model}{figure.16}{}}
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-E}0b}What $t_{\mathrm  {comm}}$ contains}{45}{paragraph.4.5.0.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-E}0c}Load imbalance}{46}{paragraph.4.5.0.3}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {17}{\ignorespaces Load imbalance between the MPI ranks, Optimization~2, diagonal model.}}{46}{figure.17}\protected@file@percent }
-\newlabel{fig:p11-diag}{{17}{46}{Load imbalance between the MPI ranks, Optimization~2, diagonal model}{figure.17}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {18}{\ignorespaces Load imbalance between the MPI ranks, Optimization~2, full model.}}{46}{figure.18}\protected@file@percent }
-\newlabel{fig:p11-full}{{18}{46}{Load imbalance between the MPI ranks, Optimization~2, full model}{figure.18}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-F}}Weak Scaling}{47}{subsection.4.6}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-F}0a}Diagonal model}{47}{paragraph.4.6.0.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {19}{\ignorespaces Weak scaling, diagonal model: \texttt  {synth\_overlap\_p}$NN$ on $NN$ cores.}}{47}{figure.19}\protected@file@percent }
-\newlabel{fig:p5-diag}{{19}{47}{Weak scaling, diagonal model: \texttt {synth\_overlap\_p}$NN$ on $NN$ cores}{figure.19}{}}
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-F}0b}Full model}{48}{paragraph.4.6.0.2}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {20}{\ignorespaces Weak scaling, full model: \texttt  {synth\_overlap\_p}$NN$ on $NN$ cores.}}{48}{figure.20}\protected@file@percent }
-\newlabel{fig:p5-full}{{20}{48}{Weak scaling, full model: \texttt {synth\_overlap\_p}$NN$ on $NN$ cores}{figure.20}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {V}Discussion}{49}{section.5}\protected@file@percent }
-\newlabel{sec:discussion}{{V}{49}{Discussion}{section.5}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}When the Parallelization Pays Off}{49}{subsection.5.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}Optimization 1: The Bottleneck Was the Computation}{49}{subsection.5.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}Optimization 2: What the Saved Communication Is Worth}{49}{subsection.5.3}\protected@file@percent }
-\newlabel{sec:disc-opt2}{{\mbox  {V-C}}{49}{Optimization 2: What the Saved Communication Is Worth}{subsection.5.3}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-D}}Rank/Thread Split and Load Imbalance}{49}{subsection.5.4}\protected@file@percent }
-\newlabel{sec:disc-split}{{\mbox  {V-D}}{49}{Rank/Thread Split and Load Imbalance}{subsection.5.4}{}}
+\citation{schwarz}
+\citation{akaike}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Convergence of EM: log-likelihood per point at every iteration, diagonal vs full.}}{32}{figure.caption.20}\protected@file@percent }
+\newlabel{fig:c1}{{2}{32}{Convergence of EM: log-likelihood per point at every iteration, diagonal vs full}{figure.caption.20}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0b}Choice of $K$}{32}{paragraph.3.4.0.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces BIC and AIC for $K=2,\dots  ,10$ (difference from the best value, lower is better).}}{33}{figure.caption.21}\protected@file@percent }
+\newlabel{fig:c2}{{3}{33}{BIC and AIC for $K=2,\dots ,10$ (difference from the best value, lower is better)}{figure.caption.21}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0c}Clusters found}{33}{paragraph.3.4.0.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0d}Diagonal or full}{33}{paragraph.3.4.0.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces BIC(full) $-$ BIC(diagonal) at the true $K$: below zero the full model fits better.}}{34}{figure.caption.22}\protected@file@percent }
+\newlabel{fig:c6}{{4}{34}{BIC(full) $-$ BIC(diagonal) at the true $K$: below zero the full model fits better}{figure.caption.22}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {IV}Performance Evaluation}{35}{section.4}\protected@file@percent }
+\newlabel{sec:perf}{{IV}{35}{Performance Evaluation}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}Datasets Shown and Duration of the Runs}{35}{subsection.4.1}\protected@file@percent }
+\newlabel{sec:shown}{{\mbox  {IV-A}}{35}{Datasets Shown and Duration of the Runs}{subsection.4.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-A}0a}Why synthetic datasets}{35}{paragraph.4.1.0.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-A}0b}Only runs of at least one second}{35}{paragraph.4.1.0.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-A}0c}All the results are kept}{36}{paragraph.4.1.0.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-A}0d}Figures not included}{36}{paragraph.4.1.0.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Execution Time and Throughput}{37}{subsection.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-B}0a}Diagonal model}{37}{paragraph.4.2.0.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Strong scaling, diagonal model: time per iteration, dataset fixed.}}{37}{figure.5}\protected@file@percent }
+\newlabel{fig:p4-diag}{{5}{37}{Strong scaling, diagonal model: time per iteration, dataset fixed}{figure.5}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-B}0b}Full model}{38}{paragraph.4.2.0.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Strong scaling, full model: time per iteration, dataset fixed.}}{38}{figure.6}\protected@file@percent }
+\newlabel{fig:p4-full}{{6}{38}{Strong scaling, full model: time per iteration, dataset fixed}{figure.6}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-B}0c}Throughput: roofline}{39}{paragraph.4.2.0.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Roofline of one node (8 cores), diagonal model.}}{39}{figure.7}\protected@file@percent }
+\newlabel{fig:p10-diag}{{7}{39}{Roofline of one node (8 cores), diagonal model}{figure.7}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Roofline of one node (8 cores), full model.}}{40}{figure.8}\protected@file@percent }
+\newlabel{fig:p10-full}{{8}{40}{Roofline of one node (8 cores), full model}{figure.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}Strong Scaling: Speedup and Efficiency}{41}{subsection.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-C}0a}Diagonal model}{41}{paragraph.4.3.0.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Speedup over \texttt  {baseline-\allowbreak  sequential}{}, diagonal model.}}{41}{figure.9}\protected@file@percent }
+\newlabel{fig:p2-diag}{{9}{41}{Speedup over \vseq {}, diagonal model}{figure.9}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Parallel efficiency (speedup / cores), diagonal model.}}{41}{figure.10}\protected@file@percent }
+\newlabel{fig:p3-diag}{{10}{41}{Parallel efficiency (speedup / cores), diagonal model}{figure.10}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-C}0b}Full model}{42}{paragraph.4.3.0.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Speedup over \texttt  {baseline-\allowbreak  sequential}{}, full model.}}{42}{figure.11}\protected@file@percent }
+\newlabel{fig:p2-full}{{11}{42}{Speedup over \vseq {}, full model}{figure.11}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Parallel efficiency (speedup / cores), full model.}}{42}{figure.12}\protected@file@percent }
+\newlabel{fig:p3-full}{{12}{42}{Parallel efficiency (speedup / cores), full model}{figure.12}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-D}}Gain of the Optimizations over \texttt  {baseline-\allowbreak  MPI-\allowbreak  OpenMP}}{43}{subsection.4.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-D}0a}Diagonal model}{43}{paragraph.4.4.0.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Time of Optimization~1 and~2 over the time of \texttt  {baseline-\allowbreak  MPI-\allowbreak  OpenMP}{} on 32 cores, diagonal model.}}{43}{figure.13}\protected@file@percent }
+\newlabel{fig:p9-diag}{{13}{43}{Time of Optimization~1 and~2 over the time of \vbase {} on 32 cores, diagonal model}{figure.13}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-D}0b}Full model}{44}{paragraph.4.4.0.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {14}{\ignorespaces Time of Optimization~1 and~2 over the time of \texttt  {baseline-\allowbreak  MPI-\allowbreak  OpenMP}{} on 32 cores, full model.}}{44}{figure.14}\protected@file@percent }
+\newlabel{fig:p9-full}{{14}{44}{Time of Optimization~1 and~2 over the time of \vbase {} on 32 cores, full model}{figure.14}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-E}}Communication vs Computation Breakdown}{45}{subsection.4.5}\protected@file@percent }
+\newlabel{sec:breakdown}{{\mbox  {IV-E}}{45}{Communication vs Computation Breakdown}{subsection.4.5}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-E}0a}Where the time goes}{45}{paragraph.4.5.0.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {15}{\ignorespaces Where the time goes on 1, 8 and 32 cores, diagonal model.}}{45}{figure.15}\protected@file@percent }
+\newlabel{fig:p8-diag}{{15}{45}{Where the time goes on 1, 8 and 32 cores, diagonal model}{figure.15}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {16}{\ignorespaces Where the time goes on 1, 8 and 32 cores, full model.}}{46}{figure.16}\protected@file@percent }
+\newlabel{fig:p8-full}{{16}{46}{Where the time goes on 1, 8 and 32 cores, full model}{figure.16}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-E}0b}What $t_{\mathrm  {comm}}$ contains}{46}{paragraph.4.5.0.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-E}0c}Load imbalance}{47}{paragraph.4.5.0.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {17}{\ignorespaces Load imbalance between the MPI ranks, Optimization~2, diagonal model.}}{47}{figure.17}\protected@file@percent }
+\newlabel{fig:p11-diag}{{17}{47}{Load imbalance between the MPI ranks, Optimization~2, diagonal model}{figure.17}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {18}{\ignorespaces Load imbalance between the MPI ranks, Optimization~2, full model.}}{47}{figure.18}\protected@file@percent }
+\newlabel{fig:p11-full}{{18}{47}{Load imbalance between the MPI ranks, Optimization~2, full model}{figure.18}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-F}}Weak Scaling}{48}{subsection.4.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-F}0a}Diagonal model}{48}{paragraph.4.6.0.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {19}{\ignorespaces Weak scaling, diagonal model: \texttt  {synth\_overlap\_p}$NN$ on $NN$ cores.}}{48}{figure.19}\protected@file@percent }
+\newlabel{fig:p5-diag}{{19}{48}{Weak scaling, diagonal model: \texttt {synth\_overlap\_p}$NN$ on $NN$ cores}{figure.19}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-F}0b}Full model}{49}{paragraph.4.6.0.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {20}{\ignorespaces Weak scaling, full model: \texttt  {synth\_overlap\_p}$NN$ on $NN$ cores.}}{49}{figure.20}\protected@file@percent }
+\newlabel{fig:p5-full}{{20}{49}{Weak scaling, full model: \texttt {synth\_overlap\_p}$NN$ on $NN$ cores}{figure.20}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {V}Discussion}{50}{section.5}\protected@file@percent }
+\newlabel{sec:discussion}{{V}{50}{Discussion}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}When the Parallelization Pays Off}{50}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}Optimization 1: The Bottleneck Was the Computation}{50}{subsection.5.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}Optimization 2: What the Saved Communication Is Worth}{50}{subsection.5.3}\protected@file@percent }
+\newlabel{sec:disc-opt2}{{\mbox  {V-C}}{50}{Optimization 2: What the Saved Communication Is Worth}{subsection.5.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-D}}Rank/Thread Split and Load Imbalance}{50}{subsection.5.4}\protected@file@percent }
+\newlabel{sec:disc-split}{{\mbox  {V-D}}{50}{Rank/Thread Split and Load Imbalance}{subsection.5.4}{}}
 \citation{sanderson}
 \citation{lee2016}
 \citation{lee2020}
@@ -219,12 +219,12 @@
 \citation{byu}
 \citation{yin}
 \citation{srivastava}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-E}}Comparison with Related Work}{50}{subsection.5.5}\protected@file@percent }
-\newlabel{sec:related-cmp}{{\mbox  {V-E}}{50}{Comparison with Related Work}{subsection.5.5}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-F}}Limits of the Measurements}{50}{subsection.5.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-E}}Comparison with Related Work}{51}{subsection.5.5}\protected@file@percent }
+\newlabel{sec:related-cmp}{{\mbox  {V-E}}{51}{Comparison with Related Work}{subsection.5.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-F}}Limits of the Measurements}{51}{subsection.5.6}\protected@file@percent }
 \citation{machlica}
-\@writefile{toc}{\contentsline {section}{\numberline {VI}Conclusion}{52}{section.6}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {VI-}0a}Future work}{52}{paragraph.6.0.0.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VI}Conclusion}{53}{section.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {VI-}0a}Future work}{53}{paragraph.6.0.0.1}\protected@file@percent }
 \bibcite{bishop}{1}
 \bibcite{sanderson}{2}
 \bibcite{kwedlo}{3}
@@ -242,5 +242,5 @@
 \bibcite{schwarz}{15}
 \bibcite{chandra}{16}
 \bibcite{akaike}{17}
-\@writefile{toc}{\contentsline {section}{References}{53}{section*.23}\protected@file@percent }
-\gdef \@abspage@last{53}
+\@writefile{toc}{\contentsline {section}{References}{54}{section*.23}\protected@file@percent }
+\gdef \@abspage@last{54}

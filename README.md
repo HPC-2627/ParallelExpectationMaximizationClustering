@@ -136,7 +136,7 @@ The sweeps check in practice the cost of an iteration, $O(NKD)$ for the diagonal
 | $K$ | `synth_clean_p01` (no new file) | $K \in \{2, 4, 8, 16, 32, 64\}$ | $D = 10$ |
 | $D$ | `synth_sweep_d005` … `synth_sweep_d050` (same parameters as `synth_clean`, about 240 MB) | $D \in \{5, 10, 20, 35, 50\}$ | $K = 4$ |
 
-Run with `src/script/pemc-submit.sh sweep` (16 jobs: 8 versions × 2 sweeps); the logs go to `results/logs/sweep/`. Details in [datasets.md, 2.4](doc/datasets.md#24-k-and-d-sweeps).
+Run with `src/script/pemc-submit.sh sweep` (16 jobs: 8 versions × 2 sweeps); the logs go to `results/logs/sweep/`. Details in [datasets.md, 2.5](doc/datasets.md#25-k-and-d-sweeps).
 
 ### Real datasets
 
