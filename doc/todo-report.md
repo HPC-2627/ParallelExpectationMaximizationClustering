@@ -6,7 +6,7 @@
 - [X] Read Index Terms
 - [X] Read Contents (table of contents)
 - [X] Read I. Introduction
-- [WIP] Read II. Parallel Design Methodology
+- [X] Read II. Parallel Design Methodology
 - [WIP] Read III. Experimental Setup & Dataset
 - [ ] Read IV. Performance Evaluation
 - [ ] Read V. Discussion

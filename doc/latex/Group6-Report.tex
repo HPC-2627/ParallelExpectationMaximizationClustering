@@ -573,43 +573,43 @@ $M\leftarrow K+KD+KD(D+1)/2+1$ \tcp*{size of the communication buffer cbuf}
 \label{alg:opt2-full}
 \end{algorithm}
 
-\par\medskip\noindent\textcolor{red}{\textbf{[DONE UNTIL HERE (Mike, 2026-11-29).]}}\par\medskip
 
 \subsection{Data Dependence Analysis}\label{sec:deps}
-A parallel loop gives the same result as the sequential one only if the parallel execution does not break a data dependence between its statements. For every OpenMP loop of the six MPI+OpenMP programs the three steps of the methodology of the course, taken from Chandra et al.~\cite{chandra}, have been applied: detection, classification and removal.
+A parallel version is correct only if it respects the data dependences of the sequential code. For every OpenMP loop of the six MPI+OpenMP programs (\vbase{}, Optimization~1 and Optimization~2, in the diagonal and in the full model) the methodology of Chandra et al.~\cite{chandra} was applied, in three steps: detection, classification and removal.
 
 \paragraph{Definitions}
 \begin{itemize}
-\item \emph{Data dependence.} Two statements access the same memory location, and at least one of them writes it. Two statements with a dependence cannot be executed in parallel. Their order, in fact, would be decided by the threads and not by the program (a \emph{data race}).
-\item \emph{Loop-carried or not.} The iterations of a parallel loop are executed in parallel, but the statements of one iteration are executed in order. What matters is therefore a dependence between statements of \emph{different} iterations of the loop, called \emph{loop-carried}. A dependence inside the same iteration is \emph{non loop-carried} and needs no treatment. Both kinds can coexist in the same loop.
-\item \emph{Kind of dependence.} Let $S_1$ come before $S_2$ in the serial execution, both on the same location. If $S_1$ writes and $S_2$ reads, it is a \emph{flow} dependence: the true dependence, the hardest to remove. If $S_1$ reads and $S_2$ writes, it is an \emph{anti} dependence. If both write, it is an \emph{output} dependence.
+\item \emph{Data dependence.} Two statements access the same memory location, and at least one of them writes it. If they were executed in parallel they would cause a \emph{data race}: the result would depend on the order of the threads.
+\item \emph{Loop-carried.} In a parallel loop, different iterations can be executed by different threads, at the same time and in any order. The statements of one iteration, instead, are always executed in order. A dependence between statements of different iterations of the same loop is called \emph{loop-carried}: it is the one that breaks if that loop is parallelized. A dependence between statements of the same iteration is called \emph{non loop-carried}, and causes no problem. Both kinds can coexist in the same loop.
+\item \emph{Dataflow.} Let $S_1$ be the statement that comes before $S_2$ in the serial execution. If $S_1$ writes and $S_2$ reads, it is a \emph{flow dependence}, also called true dependence: it is the hardest to remove. If $S_1$ reads and $S_2$ writes, it is an \emph{anti dependence}. If both write, it is an \emph{output dependence}.
 \end{itemize}
 
-\paragraph{Detection} For every loop, every variable written inside it was examined. The analysis follows the whole dynamic extent of the loop, that is, also the functions it calls: \texttt{log\_sum\_exp}, \texttt{exp}, \texttt{log}, \texttt{gmm\_full\_factorize}, \texttt{gmm\_cholesky} and the block kernels of Optimization~1 full. None of these functions has static or global variables, and all of them write only through their arguments. A variable needs no further analysis in three cases:
+\paragraph{Detection} For every loop, the use of every variable was checked, also inside the functions called by the loop, which could hide a data race in a static variable or in a pointer. None of these functions has static or global variables, and all of them write only through their arguments. A variable causes no dependence in three cases:
 \begin{itemize}
-\item it is only read in the loop. This is the case of the data $X$, of the parameters and, in \vbase{} and in Optimization~2, of the cluster terms ($1/\sigma^2_{kd}$, $L_k$, $c_k$), computed by the master thread before the loop. In the full model these include the $K$ Cholesky factorizations;
-\item it is declared inside the loop body (distances, \texttt{lse}, pointers to the current row): every iteration has its own copy;
-\item every element of it is written by a single iteration: the responsibilities of row $i$ in the E-step loop, and the labels of row $i$.
+\item it is only read in the loop, like the data $X$ and the parameters (all the versions, both models) and the cluster terms computed before the loop (\vbase{} and Optimization~2, both models);
+\item it is declared inside the loop, so every iteration has its own copy;
+\item every element of it is used by a single iteration, like the responsibilities and the label of row $i$ (all the versions, both models).
 \end{itemize}
-All the other written variables appear in the tables.
+All the other variables written in the loops are listed in the tables.
 
-\paragraph{How to read the tables} Tables~\ref{tab:dep-base-diag}--\ref{tab:dep-opt2-full} give the dependences of every program, in the format of the course. For every dependence they give:
+\paragraph{Variables of the tables} The tables use the names of the variables in the code.
 \begin{itemize}
-\item the memory location;
-\item the earlier and the later statement, each with its line in the source file, its iteration and its access;
-\item whether the dependence is loop-carried;
-\item its kind of dataflow.
+\item In all the versions, in both models: \texttt{ll} is the local log-likelihood $\ell$; $r$ are the responsibilities; \texttt{acc} is the buffer of the M-step sums, $[N_k\,|\,S\,|\,Q]$. In the diagonal model $Q$ holds the sums $\sum_i r_{ik}x_{id}^2$; in the full model it holds only the lower triangle of $\sum_i r_{ik}x_ix_i^\top$ (tril~$Q$). The parameters are $\pi,\mu,\sigma^2$ in the diagonal model and $\pi,\mu,\Sigma$ in the full one.
+\item Cluster terms: \texttt{inv\_var} ($1/\sigma^2_{kd}$) and \texttt{c} ($c_k$) in the diagonal model, $L_k$ (Cholesky factors) and \texttt{c} in the full model. $c_k$ is the part of the log-density that depends only on the cluster.
+\item Buffers of one row: \texttt{logp} (\vbase{} and Optimization~2, both models) and \texttt{buf} (Optimization~1, diagonal model) hold the $K$ log-densities of the current row; $z$ is the vector of the forward substitution (\vbase{} and Optimization~2, full model).
+\item Buffers of one block, in Optimization~1 full: \texttt{Xt} holds the rows of the block, transposed; \texttt{Zt} the vectors $z$ of the block, and it is reused as \texttt{RX} for the M-step sums; \texttt{LP} the log-densities of the block; \texttt{R} the responsibilities of the block. \texttt{nk}, \texttt{s1} and \texttt{s2} are the sums of the block for $N_k$, $S$ and $Q$. \texttt{bad} marks a cluster whose covariance cannot be factorized (0 if none).
 \end{itemize}
-A last column, \emph{Removal}, adds the third step: how the program handles the dependence. Every group of the table, separated by a horizontal line, corresponds to one loop. The column \emph{Iter.} names the loop that carries the dependence: $i$ for the rows, blk for the blocks of Optimization~1 full, $k$ for the clusters, $t$ for the EM iterations. Finally, $a$ and $(i,j)$ name the inner loops of the forward substitution and of the Cholesky factorization. ``Loop-carried: yes'' refers to that loop. A dependence between two different loops is marked ``no''. The later statement, in fact, belongs to another loop, which starts only when the first one has ended.
 
-\paragraph{Removal} Every dependence of the tables falls in one of four cases.
-\begin{itemize}
-\item \emph{Privatization}, for the anti and output dependences on the scratch buffers that every iteration writes again. They are the log-densities \texttt{logp}, $z$ and \texttt{buf} and, in Optimization~1 full, the block buffers \texttt{Xt}, \texttt{LP}, \texttt{R} and \texttt{Zt} (reused as \texttt{RX}). Every thread has its own slice of the buffer, or its own local array, so two threads never write the same location. The dependence remains only between iterations of the same thread, which are executed in order.
-\item \emph{Reduction}, for the flow dependences of the sums ($\mathcal{L}$ and \texttt{acc} $=[N_k\,|\,S\,|\,Q]$). Every thread accumulates in a private copy, and OpenMP adds the copies at the end of the loop (\texttt{reduction(+:ll)} and the array reduction \texttt{reduction(+:acc[:len])}). Between the ranks, the same sums are added by \texttt{MPI\_Allreduce}. In Optimization~1 full the sums over the rows of a block (\texttt{nk}, \texttt{s1}, \texttt{s2}) are SIMD reductions (\texttt{omp simd reduction}), which let the compiler vectorize them. Only the order of the additions changes, so the results differ only by rounding.
-\item \emph{End of a loop}, for the flow dependences between two loops. In \vbase{} and in Optimization~2 the E-step loop writes the responsibilities $r$, and the M-step loop reads them. They are two separate \texttt{parallel for}, and at the end of the first one all the threads join. The M-step therefore starts only when $r$ is complete. In Optimization~1 the two loops are in the same parallel region. Here the implicit barrier at the end of the first \texttt{omp for} plays the same role for the cluster terms.
-\item \emph{Not removable}, for three recurrences. (1) The EM loop: iteration $t+1$ needs the parameters computed at iteration $t$. The loop therefore stays sequential, and the parallelism is inside one iteration. (2) The forward substitution $L_kz=x_i-\mu_k$ of the full model: $z_a$ needs $z_0,\dots,z_{a-1}$. (3) The Cholesky factorization: the element $(i,j)$ of $L_k$ needs the elements already computed in rows $i$ and $j$. The last two recurrences are inside \emph{one} iteration of the parallel loop (one row, one block, one cluster). For the parallel loop they are not loop-carried, so they do not prevent its parallelization: they only keep the inner loop sequential. Optimization~1 full also finds parallelism around them. It solves 8 independent rows of a block together, one per SIMD lane. It also splits the $K$ factorizations among the threads, and every thread writes only its own $L_k$.
-\end{itemize}
-No dependence was left unhandled, so no change to the code was needed. The correctness check of Section~\ref{sec:method} confirms it. In all the runs the parallel versions reach the same iterations as \vseq{}, and the log-likelihood differs by less than $10^{-8}$ (rounding). A data race, instead, would give random and much larger differences.
+\paragraph{How to read the tables} Tables~\ref{tab:dep-base-diag}--\ref{tab:dep-opt2-full} give, for every dependence, the classification of Chandra et al.~\cite{chandra}: whether it is loop-carried and what kind of dataflow it is. Every row is a dependence on the location \emph{Memory Location}, between two statements: \emph{Earlier Statement} and \emph{Later Statement}, in the order of the serial execution. For each of them the table gives the line in the source file (\emph{Line}), the iteration (\emph{Iteration}) and the access, \emph{read} or \emph{write} (\emph{Access}). Then come \emph{Loop-carried?} (\emph{yes} or \emph{no}), \emph{Kind of Dataflow} (\emph{flow}, \emph{anti} or \emph{output}) and \emph{Removal}, that is, how the program handles the dependence. Every group of rows, separated by a horizontal line, is one loop. \emph{Iteration} names the loop that carries the dependence: $i$ for the rows, $k$ for the clusters and $t$ for the EM iterations, in both models; blk for the blocks (Optimization~1, full model); $a$ and $(i,j)$ for the inner loops of the forward substitution and of Cholesky (full model).
+
+\paragraph{Removal} The dependences found fall in four cases.
+\begin{enumerate}
+\item \emph{Privatization}, for the anti and output dependences on the buffers that every iteration writes again: \texttt{logp} (\vbase{} and Optimization~2, both models), $z$ (\vbase{} and Optimization~2, full model), \texttt{buf} (Optimization~1, diagonal model), \texttt{Xt}, \texttt{LP}, \texttt{R} and \texttt{Zt} (Optimization~1, full model). Every thread has its own copy of the buffer, like an OpenMP \texttt{private} variable, so two threads never write the same location.
+\item {\sloppy \emph{Reduction}, for the flow dependences of the sums \texttt{ll} and \texttt{acc} (all the versions, both models). Every thread adds into a private copy, and OpenMP combines the copies at the end of the loop (\texttt{reduction(+:ll)} and \texttt{reduction(+:acc[:len])}). Between the ranks the same job is done by \texttt{MPI\_Allreduce}. In Optimization~1 full the sums over the rows of a block (\texttt{nk}, \texttt{s1}, \texttt{s2}) are reductions too: \texttt{omp simd reduction} splits every sum into partial sums, one per SIMD lane, so the loop is vectorized. Only the order of the additions changes, so the result changes only by rounding.\par}
+\item {\sloppy \emph{Dependences between two different loops.} Some flow dependences connect two different loops of the same EM iteration, and not two iterations of the same loop: this is why the tables mark them ``no''. In \vbase{} and in Optimization~2, in both models, the E-step loop writes $r$ and the M-step loop reads it. In Optimization~1, in both models, the first \texttt{omp for} writes the cluster terms and the second one reads them. These dependences are respected by the order of the loops: the second loop starts only when all the threads have finished the first one, at the end of the \texttt{parallel for} or at the implicit barrier of the \texttt{omp for}.\par}
+\item \emph{Recurrences, not removable.} In all the versions and in both models, between one EM iteration and the next there is again a flow dependence between two loops: the M-step of iteration $t$ writes the parameters, and the E-step of iteration $t+1$ reads them. Here, however, the two loops belong to different iterations of the EM loop, so the dependence is loop-carried with respect to the EM loop. It is a recurrence, and a recurrence cannot be parallelized with a single \texttt{parallel for} directive. The EM loop therefore stays sequential, and the parallelism is inside every iteration. The full model has two more recurrences, inside one iteration of the parallel loop: the forward substitution ($z_a$ uses $z_0,\dots,z_{a-1}$) and the Cholesky factorization (every element of $L_k$ uses elements already computed). They make only the inner loop sequential. Optimization~1 full still finds parallelism around them: it solves 8 rows together, one per SIMD lane, and it splits the $K$ factorizations among the threads.
+\end{enumerate}
+All the dependences are handled. The correctness check of Section~\ref{sec:method} confirms it: in all the runs the parallel versions make the same iterations as \vseq{}, and the log-likelihood differs by less than $10^{-8}$. A data race, instead, would give random and much larger differences.
 
 \begin{table}[H]
 \centering
@@ -618,9 +618,9 @@ No dependence was left unhandled, so no change to the code was needed. The corre
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{lrllrllllp{0.31\textwidth}}
 \toprule
-\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier statement}} & \multicolumn{3}{c}{\textbf{Later statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
 \cmidrule(lr){2-4} \cmidrule(lr){5-7}
-\textbf{location} & Line & Iter. & Access & Line & Iter. & Access & \textbf{carried?} & \textbf{dataflow} & \\
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
 \midrule
 \multicolumn{10}{p{0.92\textwidth}}{\emph{E-step loop over the local rows $i$, line 157: \texttt{omp parallel for reduction(+:ll)}}} \\
 \texttt{logp} & 173 & $i$ & write & 177 & $i$ & read & no & flow & none (same iteration) \\
@@ -645,9 +645,9 @@ $\pi,\mu,\sigma^2$ & 332 & $t$ & write & 288 & $t+1$ & read & yes & flow & not r
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{lrllrllllp{0.31\textwidth}}
 \toprule
-\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier statement}} & \multicolumn{3}{c}{\textbf{Later statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
 \cmidrule(lr){2-4} \cmidrule(lr){5-7}
-\textbf{location} & Line & Iter. & Access & Line & Iter. & Access & \textbf{carried?} & \textbf{dataflow} & \\
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
 \midrule
 \multicolumn{10}{p{0.92\textwidth}}{\emph{Parallel region, line 145: \texttt{omp parallel reduction(+:ll) reduction(+:acc[:len])}; first loop over the clusters $k$, line 153 (\texttt{omp for})}} \\
 \texttt{inv\_var}, \texttt{c} & 160, 163 & $k$ & write & 182, 184 & any & read & no & flow & between two loops: implicit barrier at the end of the \texttt{omp for} (l.~153) \\
@@ -672,9 +672,9 @@ $\pi,\mu,\sigma^2$ & 318 & $t$ & write & 277 & $t+1$ & read & yes & flow & not r
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{lrllrllllp{0.31\textwidth}}
 \toprule
-\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier statement}} & \multicolumn{3}{c}{\textbf{Later statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
 \cmidrule(lr){2-4} \cmidrule(lr){5-7}
-\textbf{location} & Line & Iter. & Access & Line & Iter. & Access & \textbf{carried?} & \textbf{dataflow} & \\
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
 \midrule
 \multicolumn{10}{p{0.92\textwidth}}{\emph{E-step loop over the local rows $i$, line 169: \texttt{omp parallel for reduction(+:ll)}}} \\
 \texttt{logp} & 185 & $i$ & write & 189 & $i$ & read & no & flow & none (same iteration) \\
@@ -697,14 +697,14 @@ $\pi,\mu,\sigma^2$ & 373 & $t$ & write & 330 & $t+1$ & read & yes & flow & not r
 \caption{Data dependences of \texttt{src/full/PEMC-baseline-MPI-OpenMP-full.c}.}\label{tab:dep-base-full}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{lrllrllllp{0.31\textwidth}}
+\begin{tabular}{lrllrllllp{0.30\textwidth}}
 \toprule
-\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier statement}} & \multicolumn{3}{c}{\textbf{Later statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
 \cmidrule(lr){2-4} \cmidrule(lr){5-7}
-\textbf{location} & Line & Iter. & Access & Line & Iter. & Access & \textbf{carried?} & \textbf{dataflow} & \\
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
 \midrule
 \multicolumn{10}{p{0.92\textwidth}}{\emph{E-step loop over the local rows $i$, line 165: \texttt{omp parallel for reduction(+:ll)}}} \\
-\texttt{z} & 186 & $a$ & write & 184 & $a'>a$ & read & yes & flow & carried by the loop over $a$ (l.~179): not removable (forward substitution), the loop over $a$ stays sequential inside one row \\
+\texttt{z} & 186 & $a$ & write & 184 & $a'>a$ & read & yes & flow & carried by the loop over $a$ (l.~179): not removable (forward substitution); the loop over $a$ stays sequential inside one row \\
 \texttt{z} & 186 & $i$ & write & 186 & $i+1$ & write & yes & output & privatization: one slice per thread (l.~171) \\
 \texttt{z} & 184 & $i$ & read & 186 & $i+1$ & write & yes & anti & privatization: one slice per thread (l.~171) \\
 \texttt{logp} & 189 & $i$ & write & 193 & $i$ & read & no & flow & none (same iteration) \\
@@ -727,26 +727,26 @@ $\pi,\mu,\Sigma$ & 358 & $t$ & write & 314 & $t+1$ & read & yes & flow & not rem
 \caption{Data dependences of \texttt{src/full/PEMC-opt1-MPI-OpenMP-full.c}.}\label{tab:dep-opt1-full}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{lrllrllllp{0.31\textwidth}}
+\begin{tabular}{lrllrllllp{0.30\textwidth}}
 \toprule
-\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier statement}} & \multicolumn{3}{c}{\textbf{Later statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
 \cmidrule(lr){2-4} \cmidrule(lr){5-7}
-\textbf{location} & Line & Iter. & Access & Line & Iter. & Access & \textbf{carried?} & \textbf{dataflow} & \\
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
 \midrule
 \multicolumn{10}{p{0.92\textwidth}}{\emph{Parallel region, line 404: \texttt{omp parallel reduction(+:ll) reduction(+:acc[:len])}; first loop over the clusters $k$, line 415 (\texttt{omp for reduction(max:bad)})}} \\
-$L_k$ & 176, 179$^\dagger$ & $(i,j)$ & write & 169$^\dagger$ & later & read & yes & flow & carried by the loops over the elements of $L_k$ ($^\dagger$lines of \texttt{src/common/gmm.c}), inside one iteration $k$: not removable (Cholesky recurrence); every $k$ is done by one thread and writes only its own $L_k$ \\
+$L_k$ & 176, 179$^\dagger$ & $(i,j)$ & write & 169$^\dagger$ & later & read & yes & flow & carried by the loops over the elements of $L_k$ ($^\dagger$lines of \texttt{src/common/gmm.c}), inside one iteration $k$: not removable (Cholesky recurrence); every $k$ is done by one thread, which writes only its own $L_k$ \\
 \texttt{bad} & 420 & $k$ & write & 420 & $k'>k$ & write & yes & output & \texttt{reduction(max:bad)} (l.~415) \\
 $L_k$, \texttt{c} & 418--419 & $k$ & write & 440--441 & any & read & no & flow & between two loops: implicit barrier at the end of the \texttt{omp for} (l.~415) \\
 \midrule
 \multicolumn{10}{p{0.92\textwidth}}{\emph{Second loop, over the blocks of $B$ rows, line 431 (\texttt{omp for}): fused and blocked E-step and M-step}} \\
 \texttt{Xt} & 230 & blk & write & 230 & blk$+1$ & write & yes & output & privatization: one 64-byte aligned slice per thread (l.~407) \\
-\texttt{LP} & 287 & blk & write & 302 & blk & read & no & flow & none (same iteration) \\
+\texttt{LP} & 287 & blk & write & 301 & blk & read & no & flow & none (same iteration) \\
 \texttt{LP} & 306 & blk & read/write & 287 & blk$+1$ & write & yes & anti & privatization (l.~407) \\
 \texttt{R} & 312 & blk & write & 312 & blk$+1$ & write & yes & output & privatization (l.~407) \\
 \texttt{R} & 334, 346 & blk & read & 312 & blk$+1$ & write & yes & anti & privatization (l.~407) \\
-\texttt{Zt} as \texttt{RX} & 347 & blk & write & 265 & blk$+1$ & write & yes & output & privatization (l.~407); \texttt{Zt} is reused as the scratch \texttt{RX} of the M-step sums (l.~444) \\
+\texttt{Zt} as \texttt{RX} & 347 & blk & write & 265 & blk$+1$ & write & yes & output & privatization (l.~407); \texttt{Zt} is reused as the scratch buffer \texttt{RX} of the M-step sums (l.~444) \\
 \texttt{Zt} as \texttt{RX} & 364 & blk & read & 265 & blk$+1$ & write & yes & anti & privatization (l.~407) \\
-\texttt{Zt} & 265 & $a$ & write & 258 & $a'>a$ & read & yes & flow & carried by the loop over $a$ (l.~245): not removable (forward substitution); the 8 rows of a tile are independent: SIMD over the rows (l.~256) \\
+\texttt{Zt} & 265 & $a$ & write & 258 & $a'>a$ & read & yes & flow & carried by the loop over $a$ (l.~245): not removable (forward substitution); the 8 rows of a group are independent: SIMD over the rows (l.~256) \\
 \texttt{ll} & 302 & blk & read/write & 302 & blk$+1$ & read/write & yes & flow & \texttt{reduction(+:ll)} (l.~404); between the ranks \texttt{MPI\_Allreduce} (l.~526); the kernel gets the address of the private copy \\
 \texttt{nk}, \texttt{s1}, \texttt{s2} & 334--364 & $i$ & read/write & 334--364 & $i+1$ & read/write & yes & flow & carried by the loops over the rows of the block: \texttt{omp simd reduction(+:...)} (l.~332, 343, 362) \\
 \texttt{acc} ($N_k$, $S$, tril $Q$) & 335--365 & blk & read/write & 335--365 & blk$+1$ & read/write & yes & flow & array reduction \texttt{reduction(+:acc[:len])} (l.~404); between the ranks \texttt{MPI\_Allreduce} (l.~561) \\
@@ -762,14 +762,14 @@ $\pi,\mu,\Sigma$ & 563 & $t$ & write & 522 & $t+1$ & read & yes & flow & not rem
 \caption{Data dependences of \texttt{src/full/PEMC-opt2-MPI-OpenMP-full.c}. The loops are those of \vbase{} (Table~\ref{tab:dep-base-full}); only the reduction between the ranks changes.}\label{tab:dep-opt2-full}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{lrllrllllp{0.31\textwidth}}
+\begin{tabular}{lrllrllllp{0.30\textwidth}}
 \toprule
-\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier statement}} & \multicolumn{3}{c}{\textbf{Later statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
 \cmidrule(lr){2-4} \cmidrule(lr){5-7}
-\textbf{location} & Line & Iter. & Access & Line & Iter. & Access & \textbf{carried?} & \textbf{dataflow} & \\
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
 \midrule
 \multicolumn{10}{p{0.92\textwidth}}{\emph{E-step loop over the local rows $i$, line 210: \texttt{omp parallel for reduction(+:ll)}}} \\
-\texttt{z} & 231 & $a$ & write & 229 & $a'>a$ & read & yes & flow & carried by the loop over $a$ (l.~224): not removable (forward substitution), the loop over $a$ stays sequential inside one row \\
+\texttt{z} & 231 & $a$ & write & 229 & $a'>a$ & read & yes & flow & carried by the loop over $a$ (l.~224): not removable (forward substitution); the loop over $a$ stays sequential inside one row \\
 \texttt{z} & 231 & $i$ & write & 231 & $i+1$ & write & yes & output & privatization: one slice per thread (l.~216) \\
 \texttt{z} & 229 & $i$ & read & 231 & $i+1$ & write & yes & anti & privatization: one slice per thread (l.~216) \\
 \texttt{logp} & 234 & $i$ & write & 238 & $i$ & read & no & flow & none (same iteration) \\
