@@ -471,7 +471,7 @@ Tests & correct. & mismatch & rare cl., outliers \\
 \end{tabular}
 
 \smallskip
-Weak scaling: $N=250\,000\cdot C$, $C\in\{1,2,4,8,16\}$ cores ($C=P\cdot T$). Strong: \texttt{\_p08} (2 M) and \texttt{\_p16} (4 M) on 1--32 cores. Sweeps over $K$ and $D$.
+Weak scaling: $N=250\,000\cdot C$, $C\in\{1,2,4,8,16\}$ cores ($C=P\cdot T$); the suffix \texttt{\_p}$NN$ of the file is $C$. Strong: \texttt{\_p08} (2 M) and \texttt{\_p16} (4 M) on 1--32 cores. Sweeps over $K$ and $D$.
 \end{column}
 \end{columns}
 \takeaway{Rule: a dataset is shown only if \emph{every} run lasts $\geq 1$ s (spread of a few \%). All 14\,259 runs are kept in the logs.}
@@ -557,7 +557,7 @@ Weak scaling: $N=250\,000\cdot C$, $C\in\{1,2,4,8,16\}$ cores ($C=P\cdot T$). St
 \end{column}
 \begin{column}{0.30\textwidth}
 \small
-\texttt{synth\_overlap\_p$NN$} on $NN$ cores: constant data per core ($250\,000$ rows). Efficiency = own time on 1 core / time on $C$ cores.
+\texttt{synth\_overlap\_p$NN$} on $C=NN$ cores: constant data per core ($250\,000$ rows). Efficiency = own time on 1 core / time on $C$ cores.
 \begin{itemize}
 \item diagonal: 0.87--0.99 on one node, 0.87--0.88 on 2 nodes;
 \item full: 0.90--0.99, 0.90--0.92 on 2 nodes;

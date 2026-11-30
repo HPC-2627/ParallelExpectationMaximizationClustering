@@ -119,7 +119,7 @@ Every dataset is converted to the same binary format (header `int32` N, D + `flo
 
 ### Synthetic datasets
 
-Three profiles generated from a known Gaussian mixture (true labels available, deterministic with seed 42). They are used for correctness checks and for the weak and strong scaling, because the real datasets are small (9 of 10 have at most 254 000 rows, their runs last milliseconds) and their $N$ cannot grow with the number of cores $C$ ($C = P \cdot T$, MPI ranks × OpenMP threads): only `brainweb` (11.9 M voxels) is large enough, and it is used for the strong scaling. Weak scaling: one file per number of cores $C \in \{1,2,4,8,16\}$ with $N = 250\,000 \cdot C$ rows; strong scaling: the same files on 1 to 32 cores (the figures use `_p08` and `_p16`). About 5 GB in total.
+Three profiles generated from a known Gaussian mixture (true labels available, deterministic with seed 42). They are used for correctness checks and for the weak and strong scaling, because the real datasets are small (9 of 10 have at most 254 000 rows, their runs last milliseconds) and their $N$ cannot grow with the number of cores $C$ ($C = P \cdot T$, MPI ranks × OpenMP threads): only `brainweb` (11.9 M voxels) is large enough, and it is used for the strong scaling. Weak scaling: one file per number of cores $C \in \{1,2,4,8,16\}$ (the suffix `_pNN` of the file is $C$, e.g. `synth_rare_p16` is the file for $C = 16$) with $N = 250\,000 \cdot C$ rows; strong scaling: the same files on 1 to 32 cores (the figures use `_p08` and `_p16`). About 5 GB in total.
 
 | | `synth_clean` | `synth_overlap` | `synth_rare` |
 |---|---|---|---|
