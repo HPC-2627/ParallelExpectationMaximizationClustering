@@ -2,15 +2,17 @@
 
 3 **synthetic** profiles, 5 synthetic **sweep** files and 10 **real** datasets. `data/` is not versioned: everything is generated or downloaded by the scripts in `src/dataset-managed/` (procedure in [exec-cluster.md](exec-cluster.md), which plot uses which dataset in [plots.md](plots.md)).
 
-Plot codes in the tables: **P** = performance plots, **C** = clustering plots. $p$ = number of cores: every synthetic profile has one file per $p \in \{1,2,4,8,16\}$, suffix `_pNN`, with $250\,000 \cdot p$ rows (weak scaling on $p$ cores; the same file is reused for the strong scaling on any number of cores).
+Plot IDs in the tables: `P1`–`P12` = performance plots, `C1`–`C6` = clustering plots.
+
+Notation: $C$ = total number of cores, $C = P \cdot T$ ($P$ MPI ranks × $T$ OpenMP threads per rank). Every synthetic profile has one file per $C \in \{1,2,4,8,16\}$, suffix `_pNN`, with $250\,000 \cdot C$ rows (weak scaling on $C$ cores; the same file is reused for the strong scaling on any number of cores).
 
 ## 1. Overview
 
 | Dataset | Type | N x D | True labels (K of the runs) | Used for |
 |---|---|---|---|---|
-| `synth_clean` | synthetic | 250 000·p x 10 | yes (4) | correctness, K sweep (P1), control case of C1/C2 |
-| `synth_overlap` | synthetic | 250 000·p x 20 | yes (5) | weak scaling (P5), scaling plots of the diagonal model (P2-P4, P8, P10), C1 |
-| `synth_rare` | synthetic | 250 000·p x 50 | yes (6, + outliers) | scaling plots of the full model (P2-P4, P8, P10), numerical stability |
+| `synth_clean` | synthetic | 250 000·C x 10 | yes (4) | correctness, K sweep (P1), control case of C1/C2 |
+| `synth_overlap` | synthetic | 250 000·C x 20 | yes (5) | weak scaling (P5), scaling plots of the diagonal model (P2-P4, P8, P10), C1 |
+| `synth_rare` | synthetic | 250 000·C x 50 | yes (6, + outliers) | scaling plots of the full model (P2-P4, P8, P10), numerical stability |
 | `synth_sweep_dDDD` | synthetic | 250 000 x D, D ∈ {5, 10, 20, 35, 50} | yes (4) | cost of an iteration vs D (P1) |
 | `diabetes130` | real | 101 766 x 11 (numeric columns of 47) | `readmitted` (3) | clustering quality |
 | `cdc_diabetes` | real | 253 680 x 21 | `Diabetes_binary` (2) | clustering quality |
@@ -27,7 +29,7 @@ Plot codes in the tables: **P** = performance plots, **C** = clustering plots. $
 
 ### 2.1 Why synthetic data
 
-- The real datasets are small: 9 of 10 have at most 254 000 rows and run in milliseconds. `brainweb` is large, but its $N$ is fixed and cannot grow with $p$, as the weak scaling needs.
+- The real datasets are small: 9 of 10 have at most 254 000 rows and run in milliseconds. `brainweb` is large, but its $N$ is fixed and cannot grow with $C$, as the weak scaling needs.
 - The truth is known: the versions can be checked against each other and the clustering quality measured.
 - 3 profiles (easy, realistic, hard) with different $K$ and $D$, so different cost per iteration.
 
@@ -45,7 +47,7 @@ Plot codes in the tables: **P** = performance plots, **C** = clustering plots. $
 
 ### 2.3 Sizes
 
-| $p$ (file `_pNN`) | Rows | `synth_clean` | `synth_overlap` | `synth_rare` |
+| $C$ (file `_pNN`) | Rows | `synth_clean` | `synth_overlap` | `synth_rare` |
 |---|---|---|---|---|
 | 1 | 250 000 | 20 MB | 40 MB | 100 MB |
 | 2 | 500 000 | 40 MB | 80 MB | 200 MB |
@@ -76,7 +78,7 @@ They change one parameter at a time to measure the time per iteration vs $K$ and
 |---|---|---|---|---|
 | `diabetes130` | Diabetes 130-US hospitals 1999-2008 | CC BY 4.0 | [UCI 296](https://archive.ics.uci.edu/dataset/296) | [10.24432/C5230J](https://doi.org/10.24432/C5230J) |
 | `cdc_diabetes` | CDC Diabetes Health Indicators | not stated | [UCI 891](https://archive.ics.uci.edu/dataset/891) | [10.24432/C53919](https://doi.org/10.24432/C53919) |
-| `cardiovascular` | Cardiovascular Disease ([Kaggle](https://www.kaggle.com/datasets/sulianova/cardiovascular-disease-dataset)) | unknown | [OpenML 45547](https://www.openml.org/d/45547) | — |
+| `cardiovascular` | Cardiovascular Disease ([Kaggle](https://www.kaggle.com/datasets/sulianova/cardiovascular-disease-dataset)) | unknown | [OpenML 45547](https://www.openml.org/search?type=data&id=45547) | — |
 | `parkinson` | Parkinsons Telemonitoring | CC BY 4.0 | [UCI 189](https://archive.ics.uci.edu/dataset/189) | [10.24432/C5ZS3N](https://doi.org/10.24432/C5ZS3N) |
 | `eeg_eye_state` | EEG Eye State | CC BY 4.0 | [UCI 264](https://archive.ics.uci.edu/dataset/264) | [10.24432/C57G7J](https://doi.org/10.24432/C57G7J) |
 | `gene_rnaseq` | Gene expression cancer RNA-Seq | CC BY 4.0 | [UCI 401](https://archive.ics.uci.edu/dataset/401) | [10.24432/C5R88H](https://doi.org/10.24432/C5R88H) |

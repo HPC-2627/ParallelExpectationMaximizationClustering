@@ -27,7 +27,7 @@ Unless the Type says otherwise, there is one line per version.
 | `P2-speedup-<model>` | How many times faster than `baseline-sequential` | lines + ideal | cores | speedup | 3 panels (`--grid`): `brainweb`, p08, p16 of `synth_overlap` (diagonal) / `synth_rare` (full) |
 | `P3-efficiency-<model>` | How much of each added core is actually used | lines + ideal (= 1) | cores | efficiency | as P2 |
 | `P4-strong-<model>` | How the time per iteration drops with more cores, same problem | lines + ideal | cores | time / iteration | N fixed, as P2 |
-| `P5-weak-<model>` | Whether time stays flat when data grows with the cores | lines + ideal (= 1) | cores | weak-scaling efficiency (same version: time on 1 core / time on p cores) | `synth_overlap_pNN` on NN cores (`--family`) |
+| `P5-weak-<model>` | Whether time stays flat when data grows with the cores | lines + ideal (= 1) | cores | weak-scaling efficiency (same version: time on 1 core / time on $C$ cores, $C$ = MPI ranks × OpenMP threads) | `synth_overlap_pNN` on NN cores (`--family`) |
 | `P6-placement-<model>` | Whether the PBS placement changes the time | grouped bars, one bar per placement | nodes (1, 2, 4) | time / iteration | most optimized version (opt2, `--version`), 1 large dataset (`--large`), same split for every placement: 2 ranks x 4 threads per node |
 | `P7-ranks-threads-<model>` | Which ranks x threads split is fastest on one node | bars, fastest framed in red | split | time / iteration | 1 node `pack:excl`, 8 cores, all 4 splits (1x8 included), opt2 (`--version`), dataset as P6 |
 | `P8-breakdown-<model>` | Where the time goes (E-step, M-step, communication, I/O) | stacked bars (100%), total time above | 1, 8, 32 cores x version | share (%) | as P2 |
