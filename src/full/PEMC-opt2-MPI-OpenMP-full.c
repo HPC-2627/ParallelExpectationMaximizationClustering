@@ -41,7 +41,7 @@
  *   (3) BYTES. Unlike the diagonal model (messages of a few KB on most datasets, latency only),
  *       here the message grows as K*D^2: with K = 6, D = 50 the whole sxx is 15 000 doubles
  *       (120 KB), the triangle 7 650 (61 KB). For such sizes the bandwidth term counts, and the
- *       packing halves it (cost model: Thakur et al. 2005, doc/papers_and_references.md #T).
+ *       packing halves it (cost model: Thakur et al. 2005, doc/papers_and_references.md #Thakur).
  *   The gain is expected where the communication matters: several nodes, many ranks, small
  *   datasets (short iterations). With one rank (or one node and big data) it should be ~1.0x.
  *
@@ -135,9 +135,9 @@ typedef struct
                         Pack_sums:
                           cbuf[0 .. K-1]                 Nk
                           cbuf[K .. K+K*D-1]             sx
-                          cbuf[K+K*D .. K+K*D+K*T-1]     lower triangle of sxx, T = D(D+1)/2 per
+                          cbuf[K+K*D .. K+K*D+K*NT-1]    lower triangle of sxx, NT = D(D+1)/2 per
                                                          cluster, row by row (cluster k at offset
-                                                         k*T, element (a,b) at a(a+1)/2 + b)
+                                                         k*NT, element (a,b) at a(a+1)/2 + b)
                           cbuf[last]                     ll, the local log-likelihood */
 } Workspace;
 

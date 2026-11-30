@@ -29,7 +29,7 @@
  *       (K + 2*K*D doubles: from a few hundred bytes to a few KB), so both collectives are
  *       latency-bound and one instead of two halves the cost. Exception: gene_rnaseq (K = 5,
  *       D = 20 264: ~1.6 MB), where the bandwidth dominates and the relative saving is small.
- *       Cost model: Thakur et al. 2005 (doc/papers_and_references.md #T).
+ *       Cost model: Thakur et al. 2005 (doc/papers_and_references.md #Thakur).
  *   (2) WAITING. Every Allreduce is a synchronization point: a rank that finishes early waits for
  *       the slowest one. baseline-MPI-OpenMP waits twice per iteration (after the E-step and after the
  *       M-step), opt2 once, after both: the waits of the two phases are not added any more.

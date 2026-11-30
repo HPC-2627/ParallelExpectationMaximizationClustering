@@ -551,13 +551,13 @@ def p4_strong(ctx, model):
 def p5_weak(ctx, model):
     """Weak scaling: synthetic <family>_pNN has N proportional to NN, run on NN cores."""
     # ctx.best_all: the small sizes (p01, p02) are below --min-run as datasets (their runs on
-    # 16-32 cores are short), but the WEAK runs (p on p cores) all have the same work per core
+    # 16-32 cores are short), but the WEAK runs (C cores on the file _pC) all have the same work per core
     # as p01 on 1 core: they are checked one by one below
     best, fam = ctx.best_all, ctx.args.family
     d = best[(best.model == model) & best.dataset.str.startswith(fam + "_p")].copy()
     need(not d.empty, f"no {fam}_pNN dataset")
-    d["p"] = d.dataset.str.extract(r"_p(\d+)$")[0].astype(int)  # size factor = cores of the weak run
-    weak = d[(d.label != "sequential") & (d.cores == d.p)]
+    d["C"] = d.dataset.str.extract(r"_p(\d+)$")[0].astype(int)  # size factor = cores of the weak run
+    weak = d[(d.label != "sequential") & (d.cores == d.C)]
     short = weak[weak.t_run < ctx.args.min_run]
     if not short.empty:
         print(f"  P5 {model}: {len(short)} weak runs shorter than --min-run "
@@ -567,26 +567,26 @@ def p5_weak(ctx, model):
     eff_max = 1.0  # highest efficiency drawn: the y axis never cuts a point
     for v in versions_in(d):
         # Weak-scaling efficiency of a version = its OWN time on 1 core (smallest problem, p01)
-        # / its time on p cores with p x the data. The reference is the same version, NOT the
+        # / its time on C cores with C x the data. The reference is the same version, NOT the
         # baseline-sequential: otherwise a faster algorithm (opt1 full, ~2x baseline-sequential) would
         # start above 1 and the plot would mix "faster algorithm" with "scales well" (that gain
-        # is in P2 and P9). baseline-sequential has no curve here (it never runs on p > 1).
+        # is in P2 and P9). baseline-sequential has no curve here (it never runs on C > 1).
         if v == "sequential":
             continue
-        ref = d[(d.label == v) & (d.p == 1) & (d.cores == 1)]
+        ref = d[(d.label == v) & (d.C == 1) & (d.cores == 1)]
         if ref.empty:
             print(f"  P5 {model}: {v} has no 1-core run on {fam}_p01, skipped")
             continue
         t1 = ref.t.iloc[0]
-        s = d[(d.label == v) & (d.cores == d.p)].sort_values("cores")  # N per core constant
+        s = d[(d.label == v) & (d.cores == d.C)].sort_values("cores")  # N per core constant
         c = s.cores.to_numpy()
         cs += list(c)
         line(ax, c, t1 / s.t.to_numpy(), t1 / s.hi.to_numpy(), t1 / s.lo.to_numpy(), v)
         eff_max = max(eff_max, np.nanmax(t1 / s.lo.to_numpy()))
     ideal(ax, sorted(set(cs)), np.ones(len(set(cs))), label="ideal (efficiency 1)")
-    cores_axis(ax, cs, nodes_of(d[d.cores == d.p]))
-    ax.set_xlabel("number of cores p (n = nodes); dataset with p × the rows")
-    ax.set_ylabel("weak-scaling efficiency\n(same version: time on 1 core\n/ time on p cores)")
+    cores_axis(ax, cs, nodes_of(d[d.cores == d.C]))
+    ax.set_xlabel("number of cores C = MPI ranks × OpenMP threads (n = nodes);\ndataset with C × the rows")
+    ax.set_ylabel("weak-scaling efficiency\n(same version: time on 1 core\n/ time on C cores)")
     ax.set_ylim(0, eff_max * 1.1 + 0.05)
     legend_from(fig, [ax], ncol=2)
     title(fig, "Weak scaling: the data per core is kept constant",

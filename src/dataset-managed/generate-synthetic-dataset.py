@@ -40,17 +40,19 @@ possible to check how well the EM finds them.
 
 ------------------------------------------------------------------------------------------------------------------
 WEAK SCALING
-In the weak scaling the size of the problem grows with the resources: with p processes
-N = N0 * p rows are used (N0 = rows per process).
-For every profile a SEPARATE FILE is created for each number of processes p, for example
-synth_clean_p01.bin, synth_clean_p02.bin, synth_clean_p04.bin, ...: each file contains exactly
-N0 * p rows, so the program only has to be given the right file, without having to remember how
-many rows to use. It is the clearest choice for the repository and for the explanation.
-p is the number of cores (MPI ranks x OpenMP threads): every rank reads one contiguous block of
-N/ranks rows, which its threads split again, so every core always has N0 rows.
+In the weak scaling the size of the problem grows with the resources: with C cores
+N = N0 * C rows are used (N0 = rows per core).
+C is the TOTAL number of cores, C = P * T (P MPI ranks x T OpenMP threads per rank), as in the
+report. Every rank reads one contiguous block of N/P rows, which its T threads split again, so
+every core always has N0 rows.
+For every profile a SEPARATE FILE is created for each number of cores C, for example
+synth_clean_p01.bin, synth_clean_p02.bin, synth_clean_p04.bin, ... (the suffix _pNN is C):
+each file contains exactly N0 * C rows, so the program only has to be given the right file,
+without having to remember how many rows to use. It is the clearest choice for the repository
+and for the explanation.
 The files of the same profile are "nested": the rows are drawn from a single random stream and
-written to all the files that require them, so the file for p=2 contains the rows of the file
-for p=1 plus other N0 rows, and so on. Going from p to 2p only the AMOUNT of data changes and not
+written to all the files that require them, so the file for C=2 contains the rows of the file
+for C=1 plus other N0 rows, and so on. Going from C to 2C only the AMOUNT of data changes and not
 the sample, so the comparison between the sizes is cleaner.
 Cost: the files of a profile together take about twice the size of the largest one
 (1+2+4+8+16 = 31 versus 16), that is about 5 GB in total for the three profiles with the
@@ -59,7 +61,7 @@ default parameters.
 -------------------------------------------------------------------------------------------------------------------------
 FILE FORMAT (in data/synthetic/<profile>/, one folder per profile:
   synth_clean/, synth_overlap/, synth_rare/)
-  <name>_pPP.bin         (PP = number of processes, two digits: p01, p02, p04, p08, p16)
+  <name>_pPP.bin         (PP = number of cores C, two digits: p01, p02, p04, p08, p16)
                      header: 2 32-bit integers (N, D), then N*D double numbers (8 bytes)
                      in row-major order (row 0, row 1, ...).
                      In C:  fread(&N,4,1,f); fread(&D,4,1,f); fread(X, 8, N*D, f);
@@ -67,7 +69,7 @@ FILE FORMAT (in data/synthetic/<profile>/, one folder per profile:
                      Used only to check the results, NOT by the EM.
   <name>.json        ONE per profile: profile parameters, names of the variables, means and
                      standard deviations used for the standardization (the same for all the
-                     files of the profile), and for every p the name of the file, N, counts
+                     files of the profile), and for every C the name of the file, N, counts
                      and empirical means of the clusters.
 
 Why this format:
@@ -221,7 +223,7 @@ BASE_PROFILES = list(PROFILES)
 
 # D SWEEP (plot P1: time per iteration vs D). One profile per value of D, all identical to
 # synth_clean (K=4, well separated, diagonal covariance) except D, so the ONLY thing that changes
-# between the files is the number of variables. A single file each (p=1, N0 rows): the sweep is
+# between the files is the number of variables. A single file each (C=1, N0 rows): the sweep is
 # run on a fixed number of cores. They are added AFTER the base profiles, so the random seed
 # index of the base profiles (their position in PROFILES) does not change.
 # Beyond 20 variables the columns are generic biomarkers (see variable_info).
@@ -230,7 +232,7 @@ for _d in SWEEP_DIMS:
     PROFILES[f"synth_sweep_d{_d:03d}"] = dict(
         K=4, D=_d, weights=[0.25, 0.25, 0.25, 0.25], delta=6.0,
         cov="diag", std_range=(1.0, 1.0), outliers=0.0, skew=False, clip=False,
-        procs=[1])   # only the file with p=1 (N0 rows)
+        procs=[1])   # only the file with C=1 (N0 rows)
 SWEEP_PROFILES = [n for n in PROFILES if n.startswith("synth_sweep_d")]
 
 
@@ -350,7 +352,7 @@ def update_statistics(sums, counts, Xn, labels):
 def generate_profile(name, index, p, args, out_dir):
     K, D = p["K"], p["D"]
     N0 = args.n_per_rank
-    # numbers of processes of the weak scaling (a profile can override them: see the D sweep)
+    # numbers of cores C of the weak scaling (a profile can override them: see the D sweep)
     procs = sorted(set(p.get("procs", args.procs)))
 
     # One subfolder per profile (data/synthetic/synth_clean/, synth_overlap/, synth_rare/):
@@ -363,7 +365,7 @@ def generate_profile(name, index, p, args, out_dir):
         # N is written as a 32-bit integer in the header: it cannot exceed 2^31 - 1
         raise SystemExit(f"{name}: too many rows ({N_max}) for a 32-bit integer")
     total_gb = sum(8 + N0 * pp * D * 8 for pp in procs) / 1e9
-    print(f"\n=== {name}: K={K}, D={D}, {len(procs)} files (p = {', '.join(map(str, procs))}), "
+    print(f"\n=== {name}: K={K}, D={D}, {len(procs)} files (C = {', '.join(map(str, procs))}), "
           f"up to {N_max} rows, about {total_gb:.2f} GB in total")
 
     # Independent and reproducible random generators, derived from (seed, profile, purpose):
@@ -383,8 +385,8 @@ def generate_profile(name, index, p, args, out_dir):
 
     start_time = time.time()
     with ExitStack() as stack:
-        # A data file and a labels file for every p, opened together. The file for p contains
-        # the first N0 * p rows: every generated block is written to all the files that
+        # A data file and a labels file for every C, opened together. The file for C contains
+        # the first N0 * C rows: every generated block is written to all the files that
         # require it, so the files are nested (see WEAK SCALING at the top).
         files = {}
         for pp in procs:
@@ -409,7 +411,7 @@ def generate_profile(name, index, p, args, out_dir):
 
             for pp in procs:
                 f = files[pp]
-                # rows of this block that belong to the file of p (the first f["N"] of the stream)
+                # rows of this block that belong to the file of C (the first f["N"] of the stream)
                 m = min(n, f["N"] - row)
                 if m <= 0:
                     continue
@@ -442,14 +444,14 @@ def generate_profile(name, index, p, args, out_dir):
             )
             for pp in procs
         },
-        note="the file of p cores has N0*p rows; every rank reads a contiguous block of N/ranks rows, "
+        note="the file of C cores (C = MPI ranks x OpenMP threads) has N0*C rows; every rank reads a contiguous block of N/ranks rows, "
              "split among its threads: N0 rows per core",
     )
     with open(folder / f"{name}.json", "w") as f:
         json.dump(info, f, indent=2)
 
     for pp in procs:
-        print(f"  p={pp:<2} {files[pp]['name']}.bin")
+        print(f"  C={pp:<2} {files[pp]['name']}.bin")
         verify_file(folder / f"{files[pp]['name']}.bin", files[pp]["N"], D)
 
 
@@ -483,16 +485,16 @@ def main():
     ap.add_argument("--sweep", action="store_true",
                     help="also generate the D sweep for plot P1: synth_sweep_dDDD, "
                          f"D = {', '.join(map(str, SWEEP_DIMS))} (K=4, one file each)")
-    # 250 000 rows per process: enough work per rank for the computation to dominate the
+    # 250 000 rows per core: enough work per core for the computation to dominate the
     # communication (a rough estimate is a few tenths of a second per iteration, depending on
     # the profile; it has not been measured), but with files that are still manageable
-    # (from 320 MB to 1.6 GB for the case with p = 16).
+    # (from 320 MB to 1.6 GB for the case with C = 16).
     ap.add_argument("--n-per-rank", type=int, default=250_000,
-                    help="rows per process, N0 (default: 250000)")
-    # Powers of 2 up to 16: they are the typical configurations (a node with 16 cores or
-    # several nodes). Change the values if more or fewer ranks can be used on the cluster.
+                    help="rows per core, N0 (default: 250000)")
+    # Powers of 2 up to 16: numbers of cores C of the weak scaling (1 to 8 cores on one node,
+    # 16 on two nodes). Change the values if more or fewer cores can be used on the cluster.
     ap.add_argument("--procs", type=int, nargs="+", default=[1, 2, 4, 8, 16],
-                    help="numbers of processes of the weak scaling (default: 1 2 4 8 16)")
+                    help="numbers of cores C of the weak scaling (default: 1 2 4 8 16)")
     # Fixed seed: the same parameters always give the same files (repeatable experiments).
     ap.add_argument("--seed", type=int, default=42, help="random seed (default: 42)")
     # 500 000 rows at a time: a block with D=50 takes about 200 MB of RAM. Larger blocks use
@@ -509,8 +511,8 @@ def main():
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
-    print("Weak scaling: rows used with p processes ->",
-          ", ".join(f"p={pp}: {args.n_per_rank * pp}" for pp in args.procs))
+    print("Weak scaling: rows used with C cores ->",
+          ", ".join(f"C={pp}: {args.n_per_rank * pp}" for pp in args.procs))
     for index, name in enumerate(PROFILES):
         if name in args.profiles:
             generate_profile(name, index, PROFILES[name], args, args.out_dir)

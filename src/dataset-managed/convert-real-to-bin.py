@@ -11,7 +11,7 @@ Preprocessing (the same used to decide COMPLETE/DISCARD in verify-real-datasets.
   - a dataset with empty cells in those columns is skipped (DISCARD), nothing is imputed;
   - constant columns are dropped (zero variance makes the covariance singular);
   - every column is standardized (z-score), as for the synthetic datasets.
-Labels: the first column of targets.csv, encoded as 0..C-1 (sorted values). A numeric target
+Labels: the first column of targets.csv, encoded as 0..n_classes-1 (sorted values). A numeric target
 with more than MAX_CLASSES distinct values is continuous and is not exported.
 brainweb: NIfTI volumes, not CSV: converted by convert-brainweb-to-bin.py.
 
@@ -66,7 +66,7 @@ def standardize(X):
 
 
 def encode_labels(y):
-    """First target column -> int32 0..C-1, or None when it is continuous."""
+    """First target column -> int32 0..n_classes-1, or None when it is continuous."""
     col = y.iloc[:, 0]
     # Many distinct numeric values = continuous target: it is not a grouping, skip it
     if pd.api.types.is_numeric_dtype(col) and col.nunique() > MAX_CLASSES:

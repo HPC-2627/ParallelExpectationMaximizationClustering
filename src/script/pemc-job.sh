@@ -86,8 +86,8 @@ if [ "$SETS" = real ] || [ "$SETS" = all ]; then
 fi
 if [ "$SETS" = synthetic ] || [ "$SETS" = all ]; then
     for x in $SYNTH; do
-        for p in ${SYNTH_P//:/ }; do
-            LIST+=("${x%%:*}_p$p:data/synthetic/${x%%:*}/${x%%:*}_p$p.bin:${x##*:}")
+        for C in ${SYNTH_P//:/ }; do
+            LIST+=("${x%%:*}_p$C:data/synthetic/${x%%:*}/${x%%:*}_p$C.bin:${x##*:}")
         done
     done
 fi

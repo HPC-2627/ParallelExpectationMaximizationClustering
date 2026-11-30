@@ -119,7 +119,7 @@ Every dataset is converted to the same binary format (header `int32` N, D + `flo
 
 ### Synthetic datasets
 
-Three profiles generated from a known Gaussian mixture (true labels available, deterministic with seed 42). They are used for correctness checks and for the weak and strong scaling, because the real datasets are small (9 of 10 have at most 254 000 rows, their runs last milliseconds) and their $N$ cannot grow with $p$: only `brainweb` (11.9 M voxels) is large enough, and it is used for the strong scaling. Weak scaling: one file per number of cores $p \in \{1,2,4,8,16\}$ (MPI ranks × OpenMP threads) with $N = 250\,000 \cdot p$ rows; strong scaling: the same files on 1 to 32 cores (the figures use `_p08` and `_p16`). About 5 GB in total.
+Three profiles generated from a known Gaussian mixture (true labels available, deterministic with seed 42). They are used for correctness checks and for the weak and strong scaling, because the real datasets are small (9 of 10 have at most 254 000 rows, their runs last milliseconds) and their $N$ cannot grow with the number of cores $C$ ($C = P \cdot T$, MPI ranks × OpenMP threads): only `brainweb` (11.9 M voxels) is large enough, and it is used for the strong scaling. Weak scaling: one file per number of cores $C \in \{1,2,4,8,16\}$ with $N = 250\,000 \cdot C$ rows; strong scaling: the same files on 1 to 32 cores (the figures use `_p08` and `_p16`). About 5 GB in total.
 
 | | `synth_clean` | `synth_overlap` | `synth_rare` |
 |---|---|---|---|
@@ -146,7 +146,7 @@ Public datasets, mostly medical, used for the clustering quality (none has missi
 |---|---|---|---|
 | `diabetes130` | Diabetes 130-US hospitals | 101 766 x 11 numeric (of 47) | [UCI 296](https://archive.ics.uci.edu/dataset/296) |
 | `cdc_diabetes` | CDC Diabetes Health Indicators | 253 680 x 21 | [UCI 891](https://archive.ics.uci.edu/dataset/891) |
-| `cardiovascular` | Cardiovascular Disease | 70 000 x 11 | [OpenML 45547](https://www.openml.org/d/45547) |
+| `cardiovascular` | Cardiovascular Disease | 70 000 x 11 | [OpenML 45547](https://www.openml.org/search?type=data&id=45547) |
 | `parkinson` | Parkinsons Telemonitoring | 5 875 x 19 | [UCI 189](https://archive.ics.uci.edu/dataset/189) |
 | `eeg_eye_state` | EEG Eye State | 14 980 x 14 | [UCI 264](https://archive.ics.uci.edu/dataset/264) |
 | `gene_rnaseq` | Gene expression cancer RNA-Seq (TCGA) | 801 x 20 264 (of 20 531: constant columns dropped) | [UCI 401](https://archive.ics.uci.edu/dataset/401) |
