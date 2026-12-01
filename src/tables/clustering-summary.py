@@ -20,7 +20,7 @@ Output
         converged = 0: EM stopped at the maximum number of iterations (200) before the tolerance.
         ARI empty: the dataset has no true labels (parkinson).
 
-BIC = -2 loglik + p ln N, AIC = -2 loglik + 2 p (the lower, the better), with p free parameters:
+BIC = -2 loglik + q ln N, AIC = -2 loglik + 2 q (the lower, the better), with q free parameters:
     diagonal  (K - 1) + K D + K D               weights, means, variances
     full      (K - 1) + K D + K D (D + 1) / 2   weights, means, covariance matrices
 Same computation as src/plots-generate/plots-cluster.py (plots C2 and C6).
@@ -70,9 +70,9 @@ def load_logs(logdir):
         df[c] = pd.to_numeric(df[c], errors="coerce")
     df["model"] = df["version"].str.rsplit("-", n=1).str[1]       # baseline-sequential-<model>
     df["dataset"] = df["dataset"].map(lambda p: Path(p).stem)     # data/.../<name>.bin -> <name>
-    p = df.apply(lambda r: n_params(r.model, r.K, r.D), axis=1)
-    df["bic"] = -2 * df.loglik + p * np.log(df.N)
-    df["aic"] = -2 * df.loglik + 2 * p
+    q = df.apply(lambda r: n_params(r.model, r.K, r.D), axis=1)
+    df["bic"] = -2 * df.loglik + q * np.log(df.N)
+    df["aic"] = -2 * df.loglik + 2 * q
     # the runs are deterministic: if a (dataset, model, K) was run twice, keep the last
     return df.drop_duplicates(["dataset", "model", "K"], keep="last").reset_index(drop=True)
 

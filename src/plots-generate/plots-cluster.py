@@ -26,7 +26,7 @@ Plots (diagonal and full in the SAME figure, colors in MODEL_COLOR; only C4 has 
     C2 choice of K   BIC and AIC vs K for both models, best K of each curve marked, true K dotted
     C3 PCA           2D projection: true classes, clusters of diagonal, clusters of full (3 columns,
                      one row per dataset);
-                     the found clusters are recolored after the class they overlap most, ARI shown
+                     the found clusters are recolored after the class they are paired with, ARI shown
     C4 centroids     heatmap of the cluster means (standardized variables), C4-centroids-<model>
     C5 sizes         share of the points per class: truth, diagonal, full (3 bars per class)
     C6 BIC full - diagonal at the true K, one bar per real dataset, colored by the winning model
@@ -35,7 +35,7 @@ Real and synthetic datasets: two blocks, the REAL ones on top and the SYNTHETIC 
 with its own header (C1, C2, C3, C5: two datasets per block; C4: one real, one synthetic).
 Table: results/tables/clustering-summary.csv (version, N, D, K, loglik, BIC, AIC, iterations, ARI).
 
-Number of free parameters (for BIC = -2 loglik + p ln N, AIC = -2 loglik + 2 p):
+Number of free parameters q (for BIC = -2 loglik + q ln N, AIC = -2 loglik + 2 q):
     diagonal  (K - 1) + K D + K D            weights, means, variances
     full      (K - 1) + K D + K D (D + 1) / 2   weights, means, covariance matrices
 """
@@ -127,8 +127,8 @@ def load_logs(logdir):
         df[c] = pd.to_numeric(df[c], errors="coerce")
     df["model"] = df["version"].str.rsplit("-", n=1).str[1]
     df["dataset"] = df["dataset"].map(lambda p: Path(p).stem)
-    # BIC = -2 loglik + p ln(N), AIC = -2 loglik + 2 p: the lower, the better; they penalize
-    # the number of parameters p, BIC more strongly when N is large
+    # BIC = -2 loglik + q ln(N), AIC = -2 loglik + 2 q: the lower, the better; they penalize
+    # the number of parameters q, BIC more strongly when N is large
     df["bic"] = -2 * df.loglik + df.apply(lambda r: n_params(r.model, r.K, r.D), axis=1) * np.log(df.N)
     df["aic"] = -2 * df.loglik + 2 * df.apply(lambda r: n_params(r.model, r.K, r.D), axis=1)
     # the runs are deterministic: if a (dataset, model, K) was run twice, keep the last
@@ -483,7 +483,7 @@ def c3_pca(ctx, models):
     """C3: the data projected on its first 2 principal components (PCA), the same points drawn
     three times in a row: colored by true class, by the clusters of the diagonal model and by the
     clusters of the full model. One row per dataset: the REAL ones in the top block, the SYNTHETIC
-    ones below. The found clusters are renamed after the true class they overlap most
+    ones below. The found clusters are renamed after the true class they are paired with
     (match_to_truth), so the SAME color means the same group in every panel of a row."""
     avail = set()
     for d in TRUE_K:
@@ -542,10 +542,10 @@ def c3_pca(ctx, models):
     h = [plt.Line2D([], [], color=CLASS_COLOR[k], marker=CLASS_MARKER[k], ls="", ms=5) for k in range(4)]
     h.append(plt.Line2D([], [], color="none"))
     top_legend(fig, [tuple(h[:4]), h[4]],
-               ["one color and marker per class (a found cluster takes the color of the class it overlaps most)",
+               ["one color and marker per class (each found cluster is paired one-to-one with a class, maximizing the shared points, and takes its color)",
                 "ARI: agreement with the true classes, 1 = perfect, 0 = random"],
                ncol=1, handlelength=5.5)
-    title(fig, f"Clusters in 2D (PCA, {ctx.args.max_points:,} random points): true classes vs found")
+    title(fig, f"Clusters in 2D (PCA, at most {ctx.args.max_points:,} random points): true classes vs found")
     save(fig, ctx.out, "C3-pca", ctx.fmts)
 
 
@@ -669,7 +669,7 @@ def c5_sizes(ctx, models):
     # note under the figure: how a found cluster is put above a true class
     note = []
     if matched:
-        note.append("each found cluster is shown above the true class it shares most points with")
+        note.append("each found cluster is shown above the true class it is paired with (one-to-one, maximizing the shared points)")
     if extra:
         note.append("* = found cluster that matches no class")
     if note:

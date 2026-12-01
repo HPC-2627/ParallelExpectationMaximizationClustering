@@ -7,8 +7,8 @@
 - [X] Read Contents (table of contents)
 - [X] Read I. Introduction
 - [X] Read II. Parallel Design Methodology
-- [WIP] Read III. Experimental Setup & Dataset
-- [ ] Read IV. Performance Evaluation
+- [X] Read III. Experimental Setup & Dataset
+- [WIP] Read IV. Performance Evaluation
 - [ ] Read V. Discussion
 - [ ] Read VI. Conclusion
 - [ ] Read References
