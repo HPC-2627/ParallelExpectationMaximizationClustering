@@ -30,10 +30,10 @@
 
 ## Gabri
 ### Report
-- [ ] Read AI Statement, 
-- [ ] Read Abstract 
-- [ ] Read Index Terms
-- [ ] Read Contents (table of contents)
+- [x] Read AI Statement, 
+- [x] Read Abstract 
+- [x] Read Index Terms
+- [x] Read Contents (table of contents)
 - [ ] Read I. Introduction
 - [ ] Read II. Parallel Design Methodology
 - [ ] Read III. Experimental Setup & Dataset
