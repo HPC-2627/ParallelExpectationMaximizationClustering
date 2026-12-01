@@ -1232,11 +1232,11 @@ On such short runs the differences between the versions are of the same order as
 \end{itemize}
 Below they are called the \emph{long datasets}.
 \item \emph{Datasets excluded.} The other real datasets (shortest run at most 0.07~s in the diagonal model and 0.09~s in the full one), all the \texttt{synth\_clean} files and the smaller \texttt{synth\_overlap} and \texttt{synth\_rare} files.
-\item \emph{Exceptions.} Three figures do not follow the rule, and their description says so:
+\item \emph{Exceptions.} Three figures also use datasets with runs shorter than 1~s, that is, datasets excluded by the one-second rule. The reason is different for each of them, and it is written also in its description:
 \begin{itemize}
-\item the weak scaling (Figures~\ref{fig:p5-diag} and~\ref{fig:p5-full}) also uses the small files, but only with the runs of the weak scaling, which all last at least 6~s: the data per core is constant;
-\item the cost as $K$ and $D$ grow (Figures~\ref{fig:p1-diag} and~\ref{fig:p1-full}) uses the files of the sweeps, with $N=250\,000$, whose runs often last a few milliseconds;
-\item the speedup against the number of rows (Figures~\ref{fig:p12-diag} and~\ref{fig:p12-full}) uses all the datasets, precisely to show the small tables.
+\item \emph{Cost as $K$ and $D$ grow} (Figures~\ref{fig:p1-diag} and~\ref{fig:p1-full}). It uses the sweep files, with $N=250\,000$: half of their runs last less than one second. The figure shows how the time grows when $K$ grows 32 times (from 2 to 64) and $D$ 10 times (from 5 to 50): an effect much larger than the noise, so the figure is to be read as a trend, not as precise values.
+\item \emph{Speedup against the number of rows} (Figures~\ref{fig:p12-diag} and~\ref{fig:p12-full}). It uses all the datasets, because its purpose is to show what happens on the small tables. Here too the effect is much larger than the noise: the speedup on 32 cores goes from 0.14 to more than 50.
+\item \emph{Weak scaling} (Figures~\ref{fig:p5-diag} and~\ref{fig:p5-full}). It also uses the small files of \texttt{synth\_overlap}: \texttt{p01}, \texttt{p02} and, in the diagonal model, \texttt{p04}. Each file, however, runs only on the number of cores it is made for: \texttt{p01} on 1 core, \texttt{p02} on 2, and so on. In this way every core always has the same rows, and every run lasts at least 6~s. The points of the figure, therefore, still respect the rule.
 \end{itemize}
 \item \emph{Datasets of every figure.}
 \begin{itemize}
