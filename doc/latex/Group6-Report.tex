@@ -470,7 +470,7 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
 \label{alg:opt2-diag}
 \end{algorithm}
 
-\subsection{Optimization 1, Full Model: Computation}
+\subsection{Optimization 1, Full Model: Computation}\label{sec:opt1-full}
 {\sloppy Optimization~1 of the full model keeps the communication of \vbase{}, that is, two \texttt{Allreduce} per iteration. What changes is how the work is organized inside a rank. The first three points repeat the diagonal model. The fourth exists only in the full model, which costs $O(KD^2)$ per row and is therefore compute-bound.\par}
 \begin{itemize}
 \item \emph{Fusion of E-step and M-step.} There is a single pass over the rows. The responsibilities of a block of rows immediately update $N_k$, $\sum_i r_{ik}x_i$ and the lower triangle of $\sum_i r_{ik}x_ix_i^\top$, while the rows are still in the cache. The matrix of the responsibilities no longer exists, $X$ is read once per iteration instead of twice, and the labels are stored during the same pass.
@@ -1259,10 +1259,12 @@ Below they are called the \emph{long datasets}.
 \subsection{Execution Time and Throughput}
 \paragraph{Cost as $K$ and $D$ grow} (Figures~\ref{fig:p1-diag} and~\ref{fig:p1-full}).
 \begin{itemize}
-\item \emph{How to read the figure.} On the left $K$ varies on \texttt{synth\_clean\_p01}, on the right $D$ varies on the \texttt{synth\_sweep} files ($K=4$); $N=250\,000$ in all the cases (paragraph \emph{Sweeps over $K$ and $D$}). The parallel versions run on 1 node, with 1 rank $\times$ 8 threads; \vseq{} on 1 core. The dashed lines are the reference: time proportional to $K$, to $D$ (diagonal) or to $D^2$ (full). With $N=250\,000$ many runs last a few milliseconds: the figure is to be read as a trend, not as a precise measure.
-\item \emph{Growth with $K$.} \vseq{} and Optimization~1 follow the reference: the time grows almost linearly with $K$, as expected from Table~\ref{tab:models}.
-\item \emph{Growth with $D$.} The time grows more slowly than the reference. In the diagonal model, from $D=5$ to $D=50$, the time of \vseq{} grows only 3 times instead of 10. With small $D$ the costs that do not depend on $D$, such as the exponentials and the logarithms of every cluster, weigh a lot. In the full model the growth approaches $D^2$ only for large $D$.
-\item \emph{\vbase{} and Optimization~2.} They do the same computation and, with a single rank, they do not communicate with other ranks: their curves are close. They are, however, less regular than the others, because on 8 threads an iteration lasts only from a few to a few hundred milliseconds.
+\item \emph{What the figure shows.} How the time of one iteration changes when the clusters ($K$, on the left) or the variables ($D$, on the right) grow. The number of rows is always $N=250\,000$ (paragraph \emph{Sweeps over $K$ and $D$}). The parallel versions use 1 node, with 1 rank $\times$ 8 threads; \vseq{} uses 1 core.
+\item \emph{Dashed lines.} They show how the time should grow according to Table~\ref{tab:models}: as $K$; as $D$ in the diagonal model and as $D^2$ in the full one.
+\item \emph{Caution.} These runs are short: half of them last less than one second, and a single iteration can last only 3~ms. The figure therefore shows the trend, not precise values.
+\item \emph{With $K$.} \vseq{} and Optimization~1 follow the dashed line: if $K$ doubles, the time almost doubles.
+\item \emph{With $D$.} The time grows less than expected. In the diagonal model, from $D=5$ to $D=50$ (10 times more), the time of \vseq{} grows only 3 times. The reason is that part of the work does not depend on $D$, for example the exponentials and the logarithms of every cluster, and with small $D$ this part weighs a lot. In the full model, for large $D$, the growth of \vseq{} and Optimization~1 approaches $D^2$.
+\item \emph{\vbase{} and Optimization~2.} They do the same computation and, with a single rank, they do not communicate: they should have the same time. For large $K$ and $D$ this is the case, within 13\%. For small $K$ and $D$, instead, the two curves differ: Optimization~2 takes from 0.43 to 1.39 times the time of \vbase{}. These are the cases in which an iteration is short: from 9~ms to 0.2~s.
 \end{itemize}
 
 \begin{figblock}
@@ -1280,7 +1282,14 @@ Below they are called the \emph{long datasets}.
 \end{figblock}
 
 \begin{figblock}
-\paragraph{Diagonal model} (Figure~\ref{fig:p4-diag}). On every core count the three parallel versions have almost the same time per iteration: on 8 cores 0.40--0.44~s on \texttt{brainweb} and 64--66~ms on \texttt{synth\_overlap\_p08}, on 32 cores 0.107--0.115~s and 17.3--17.6~ms. Doubling the cores halves the time, also from one node to 2 and 4 nodes.
+\paragraph{Time per iteration, diagonal model} (Figure~\ref{fig:p4-diag}).
+\begin{itemize}
+\item \emph{What the figure shows.} The time of one iteration as the cores grow, with the dataset fixed (strong scaling). There is one panel per dataset: \texttt{brainweb}, \texttt{synth\_overlap\_p08} and \texttt{synth\_overlap\_p16}. Both axes are on a logarithmic scale.
+\item \emph{Dashed line.} It is the ideal case: the time of \vseq{} divided by the number of cores.
+\item \emph{The three parallel versions.} They have almost the same time at every core count. On 8 cores: 0.40--0.44~s on \texttt{brainweb} and 64--66~ms on \texttt{synth\_overlap\_p08}. On 32 cores: 0.107--0.115~s and 17.3--17.6~ms.
+\item \emph{Doubling the cores.} The time is almost halved: every doubling divides it by 1.8--2.05. This also holds from 1 to 2 and from 2 to 4 nodes.
+\item \emph{On one core.} The parallel versions are as fast as \vseq{}; on \texttt{brainweb} they are even 9--12\% faster.
+\end{itemize}
 
 {\centering
 \includegraphics[width=0.82\textwidth]{../../results/plots/performance/P4-strong-diagonal.pdf}
@@ -1289,13 +1298,23 @@ Below they are called the \emph{long datasets}.
 \end{figblock}
 
 \begin{figblock}
-\paragraph{Full model} (Figure~\ref{fig:p4-full}). Here the difference is already visible on one core: thanks to the blocks of rows, Optimization~1 is 1.7--1.9 times faster than \vseq{} on the synthetic files (e.g.\ 19.4~s instead of 33.6~s per iteration on \texttt{synth\_rare\_p16}) and about 2 times faster than \vbase{} at every core count, down to 0.67~s per iteration on 32 cores. \vbase{} and Optimization~2 have the same computation and lie on the same curve; on 32 cores they need 1.33--1.34~s per iteration on \texttt{synth\_rare\_p16}. On \texttt{brainweb} ($D=1$) there is nothing to block and Optimization~1 is only 8--12\% faster than \vbase{}.
+\paragraph{Time per iteration, full model} (Figure~\ref{fig:p4-full}).
+\begin{itemize}
+\item \emph{What the figure shows.} As in the diagonal model, but on the datasets \texttt{brainweb}, \texttt{synth\_rare\_p08} and \texttt{synth\_rare\_p16}.
+\item \emph{Optimization~1.} On the \texttt{synth\_rare} files it is clearly faster than the other versions, already on one core. Thanks to the blocks of rows (Section~\ref{sec:opt1-full}) it is 1.73 times faster than \vseq{} on the \texttt{synth\_rare} files: on \texttt{synth\_rare\_p16}, 19.4~s per iteration instead of 33.6~s. On all the long synthetic datasets the gain is 1.7--1.9 times.
+\item \emph{Optimization~1 and \vbase{}.} Optimization~1 stays about 2 times faster than \vbase{} at every core count (1.95--2.00 times on the \texttt{synth\_rare} files). On 32 cores it goes down to 0.67~s per iteration on \texttt{synth\_rare\_p16}.
+\item \emph{\vbase{} and Optimization~2.} They do the same computation and lie on the same curve, within 3\%. On 32 cores they need 1.33--1.34~s per iteration on \texttt{synth\_rare\_p16}. On one core, on the \texttt{synth\_rare} files, they take 14--17\% more time than \vseq{}; on \texttt{brainweb} only 2--3\%.
+\item \emph{Doubling the cores.} As in the diagonal model, every doubling divides the time by 1.8--2.0, for all the versions.
+\item \emph{\texttt{brainweb}.} With a single variable ($D=1$) the blocks of rows are of almost no use: Optimization~1 is only 8--13\% faster than \vbase{}.
+\end{itemize}
 
 {\centering
 \includegraphics[width=0.82\textwidth]{../../results/plots/performance/P4-strong-full.pdf}
 \captionof{figure}{Strong scaling, full model: time per iteration, dataset fixed.}\label{fig:p4-full}
 \par}
 \end{figblock}
+
+\par\medskip\noindent\textcolor{red}{\textbf{[DONE UNTIL HERE (Mike).]}}\par\medskip
 
 \begin{figblock}
 \paragraph{Throughput: roofline} (Figures~\ref{fig:p10-diag} and~\ref{fig:p10-full}). The FLOP and the bytes are the analytic count of \texttt{include/perfmodel.h}, the same for all the versions of a model, so a higher point means more useful work per second (\texttt{exp} and \texttt{log} count as 1 FLOP, so the values are a lower bound). The roofs are those of the 8 cores of one node: peak of the AVX-512 units (589~GFLOP/s), peak of our binaries as compiled (SSE2, 74~GFLOP/s) and STREAM bandwidth (97~GB/s). In the diagonal model all the versions reach about 23~GFLOP/s on \texttt{synth\_overlap} (30 on \texttt{synth\_rare\_p16}), far below both roofs: the fusion of Optimization~1 raises the arithmetic intensity from 1.9 to 4.6~FLOP/byte (the data is read once and the responsibilities are never written), but this does not change the speed. On \texttt{brainweb} ($D=1$, $K=12$) the matrix of the responsibilities is 12 times larger than the data and \vbase{} has the lowest intensity (0.9~FLOP/byte).
@@ -1348,23 +1367,23 @@ In the full model \vbase{} and Optimization~2 reach 20~GFLOP/s on \texttt{synth\
 \par}
 \end{figblock}
 
-\paragraph{Speedup e numero di righe} (Figure~\ref{fig:p12-diag} e~\ref{fig:p12-full}).
+\paragraph{Speedup and number of rows} (Figures~\ref{fig:p12-diag} and~\ref{fig:p12-full}).
 \begin{itemize}
-\item \emph{Lettura della figura.} Tutti i dataset, anche quelli brevi esclusi dalle altre figure (Sezione~\ref{sec:shown}), quindi la figura va letta come andamento: un punto per dataset e versione, su 8 core (1 nodo) e su 32 core (4 nodi). I punti pieni sono dataset reali, quelli vuoti sintetici. La linea tratteggiata è lo speedup ideale.
-\item \emph{Risultato.} Lo speedup cresce con il numero di righe $N$. Sulle tabelle più piccole (poche centinaia di righe), su 32 core, lo speedup scende fino a 0.14 nel modello diagonale, cioè 32 core sono più lenti di uno; nel full arriva al massimo a 1.04. Fino a $10^5$ righe lo speedup di \vbase{} su 32 core resta al massimo 14. Oltre $10^6$ righe sale a 27--29 nel diagonale e a 24--27 nel full.
+\item \emph{How to read the figure.} All the datasets, also the short ones excluded from the other figures (Section~\ref{sec:shown}), so the figure is to be read as a trend: one point per dataset and version, on 8 cores (1 node) and on 32 cores (4 nodes). The filled points are real datasets, the empty ones synthetic. The dashed line is the ideal speedup.
+\item \emph{Result.} The speedup grows with the number of rows $N$. On the smallest tables (a few hundred rows), on 32 cores, the speedup drops down to 0.14 in the diagonal model, that is, 32 cores are slower than one; in the full model it reaches at most 1.04. Up to $10^5$ rows the speedup of \vbase{} on 32 cores stays at most 14. Above $10^6$ rows it rises to 27--29 in the diagonal model and to 24--27 in the full one.
 \end{itemize}
 
 \begin{figblock}
 {\centering
 \includegraphics[width=0.82\textwidth]{../../results/plots/performance/P12-size-diagonal.pdf}
-\captionof{figure}{Speedup in funzione del numero di righe, tutti i dataset, modello diagonale.}\label{fig:p12-diag}
+\captionof{figure}{Speedup against the number of rows, all the datasets, diagonal model.}\label{fig:p12-diag}
 \par}
 \end{figblock}
 
 \begin{figblock}
 {\centering
 \includegraphics[width=0.82\textwidth]{../../results/plots/performance/P12-size-full.pdf}
-\captionof{figure}{Speedup in funzione del numero di righe, tutti i dataset, modello full.}\label{fig:p12-full}
+\captionof{figure}{Speedup against the number of rows, all the datasets, full model.}\label{fig:p12-full}
 \par}
 \end{figblock}
 
@@ -1427,48 +1446,48 @@ In the full model \vbase{} and Optimization~2 reach 20~GFLOP/s on \texttt{synth\
 \par}
 \end{figblock}
 
-\paragraph{Rank $\times$ thread su un nodo} (Figure~\ref{fig:p7-diag} e~\ref{fig:p7-full}).
+\paragraph{Ranks $\times$ threads on one node} (Figures~\ref{fig:p7-diag} and~\ref{fig:p7-full}).
 \begin{itemize}
-\item \emph{Lettura della figura.} Optimization~2 sul dataset sintetico più grande (\texttt{synth\_overlap\_p16} nel diagonale, \texttt{synth\_rare\_p16} nel full), su 8 core di un nodo (\texttt{pack:excl}), con tutte le suddivisioni possibili. La barra bordata di rosso è la più veloce.
-\item \emph{Risultato.} In entrambi i modelli la suddivisione più veloce è 8 rank $\times$ 1 thread: 0.131~s contro 0.176--0.225~s nel diagonale, 5.32~s contro 5.88--7.19~s nel full (Sezione~\ref{sec:disc-split}).
-\item \emph{1 rank $\times$ 8 thread.} È la seconda più veloce, ma non è usata dalle altre figure. Su 2 e 4 nodi le suddivisioni con un solo rank per nodo non sono state eseguite (Open MPI rifiuta il binding), quindi per avere la stessa regola su ogni numero di core sono escluse ovunque (Sezione~\ref{sec:method}).
+\item \emph{How to read the figure.} Optimization~2 on the largest synthetic dataset (\texttt{synth\_overlap\_p16} in the diagonal model, \texttt{synth\_rare\_p16} in the full one), on 8 cores of one node (\texttt{pack:excl}), with all the possible splits. The bar with the red border is the fastest.
+\item \emph{Result.} In both models the fastest split is 8 ranks $\times$ 1 thread: 0.131~s against 0.176--0.225~s in the diagonal model, 5.32~s against 5.88--7.19~s in the full one (Section~\ref{sec:disc-split}).
+\item \emph{1 rank $\times$ 8 threads.} It is the second fastest, but it is not used by the other figures. On 2 and 4 nodes the splits with a single rank per node were not executed (Open MPI refuses the binding), so, to have the same rule on every core count, they are excluded everywhere (Section~\ref{sec:method}).
 \end{itemize}
 
 \begin{figblock}
 {\centering
 \includegraphics[width=0.6\textwidth]{../../results/plots/performance/P7-ranks-threads-diagonal.pdf}
-\captionof{figure}{Suddivisioni rank $\times$ thread su un nodo (8 core), modello diagonale.}\label{fig:p7-diag}
+\captionof{figure}{Ranks $\times$ threads splits on one node (8 cores), diagonal model.}\label{fig:p7-diag}
 \par}
 \end{figblock}
 
 \begin{figblock}
 {\centering
 \includegraphics[width=0.6\textwidth]{../../results/plots/performance/P7-ranks-threads-full.pdf}
-\captionof{figure}{Suddivisioni rank $\times$ thread su un nodo (8 core), modello full.}\label{fig:p7-full}
+\captionof{figure}{Ranks $\times$ threads splits on one node (8 cores), full model.}\label{fig:p7-full}
 \par}
 \end{figblock}
 
-\paragraph{I quattro placement di PBS} (Figure~\ref{fig:p6-diag} e~\ref{fig:p6-full}).
+\paragraph{The four PBS placements} (Figures~\ref{fig:p6-diag} and~\ref{fig:p6-full}).
 \begin{itemize}
-\item \emph{Lettura della figura.} Optimization~2 sul dataset sintetico più grande (\texttt{synth\_overlap\_p16} nel diagonale, \texttt{synth\_rare\_p16} nel full), con la stessa suddivisione per tutti i placement: 2 rank $\times$ 4 thread per nodo. Per ogni numero di nodi richiesti ci sono quattro barre: \texttt{pack} e \texttt{scatter}, su nodi condivisi ed esclusivi.
-\item \emph{\texttt{pack}.} Mette tutta la richiesta su un solo nodo, anche quando si chiedono 2 o 4 nodi: un nodo ha 96 core.
-\item \emph{\texttt{scatter} su nodi condivisi.} È il placement più lento e il meno stabile.
-\item \emph{Nodo condiviso o esclusivo.} Su un nodo, nel modello full il nodo condiviso è più lento di quello esclusivo (+10\%). Nel modello diagonale, invece, è più veloce ($-7$\%), con una variabilità tra le ripetizioni dell'11\% sul nodo esclusivo.
-\item \emph{Con la suddivisione migliore.} Su 8 core e sui dataset lunghi del modello full, \vbase{} e Optimization~2 sono più lente del 15--22\% con \texttt{pack} che con \texttt{pack:excl}: dipendono dalla banda di memoria e dalle cache, che gli altri job condividono. Optimization~1 è più lenta al massimo del 5\%.
-\item \emph{Stabilità.} Sulle esecuzioni oltre 1~s la variabilità mediana delle 3 ripetizioni è 1.6\% con \texttt{pack} su un nodo e 22\% con \texttt{scatter} su più nodi (oltre il 68\% in un layout su dieci). Il motivo è che altri job usano gli stessi core, la stessa banda di memoria e le stesse cache. Per questo le altre figure usano solo \texttt{pack:excl} e \texttt{scatter:excl}.
+\item \emph{How to read the figure.} Optimization~2 on the largest synthetic dataset (\texttt{synth\_overlap\_p16} in the diagonal model, \texttt{synth\_rare\_p16} in the full one), with the same split for all the placements: 2 ranks $\times$ 4 threads per node. For every number of requested nodes there are four bars: \texttt{pack} and \texttt{scatter}, on shared and exclusive nodes.
+\item \emph{\texttt{pack}.} It puts the whole request on a single node, also when 2 or 4 nodes are requested: a node has 96 cores.
+\item \emph{\texttt{scatter} on shared nodes.} It is the slowest and least stable placement.
+\item \emph{Shared or exclusive node.} On one node, in the full model the shared node is slower than the exclusive one (+10\%). In the diagonal model, instead, it is faster ($-7$\%), with a spread between the repetitions of 11\% on the exclusive node.
+\item \emph{With the best split.} On 8 cores and on the long datasets of the full model, \vbase{} and Optimization~2 are 15--22\% slower with \texttt{pack} than with \texttt{pack:excl}: they depend on the memory bandwidth and on the caches, which the other jobs share. Optimization~1 is at most 5\% slower.
+\item \emph{Stability.} On the runs longer than 1~s the median spread of the 3 repetitions is 1.6\% with \texttt{pack} on one node and 22\% with \texttt{scatter} on several nodes (above 68\% in one layout out of ten). The reason is that other jobs use the same cores, the same memory bandwidth and the same caches. This is why the other figures use only \texttt{pack:excl} and \texttt{scatter:excl}.
 \end{itemize}
 
 \begin{figblock}
 {\centering
 \includegraphics[width=0.6\textwidth]{../../results/plots/performance/P6-placement-diagonal.pdf}
-\captionof{figure}{Effetto del placement di PBS sul tempo per iterazione, modello diagonale.}\label{fig:p6-diag}
+\captionof{figure}{Effect of the PBS placement on the time per iteration, diagonal model.}\label{fig:p6-diag}
 \par}
 \end{figblock}
 
 \begin{figblock}
 {\centering
 \includegraphics[width=0.6\textwidth]{../../results/plots/performance/P6-placement-full.pdf}
-\captionof{figure}{Effetto del placement di PBS sul tempo per iterazione, modello full.}\label{fig:p6-full}
+\captionof{figure}{Effect of the PBS placement on the time per iteration, full model.}\label{fig:p6-full}
 \par}
 \end{figblock}
 
