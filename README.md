@@ -10,7 +10,7 @@
 ### How to run
 
 [![Run on the cluster](https://img.shields.io/badge/Run_on_the-Cluster-blue?style=for-the-badge&logo=gnubash&logoColor=white)](doc/exec-cluster.md)
-[![Visualize the algorithm](https://img.shields.io/badge/Visualize-the_Algorithm-purple?style=for-the-badge&logo=python&logoColor=white)](doc/exec-visual.md)
+[![Visualize the algorithm](https://img.shields.io/badge/Visualize-the_Algorithm-green?style=for-the-badge&logo=python&logoColor=white)](doc/exec-visual.md)
 
 ---
 
