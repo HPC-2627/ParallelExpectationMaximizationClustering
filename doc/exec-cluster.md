@@ -354,8 +354,7 @@ scp -r username@hpc3-login1.unitn.it:ParallelExpectationMaximizationClustering/r
 Then, from the root of the repository:
 
 ```bash
-python3 src/plots-generate/plots-performance.py     # report plots P2-P5, P8-P11 -> results/plots/performance/
-python3 src/plots-generate/plots-performance.py --plots P1 P6 P7 P12   # the other ones (only in the repository)
+python3 src/plots-generate/plots-performance.py     # report plots P1-P12 -> results/plots/performance/
 python3 src/plots-generate/plots-cluster.py         # C1-C6 -> results/plots/cluster/ (+ results/tables/clustering-summary.csv)
 python3 src/tables/clustering-summary.py            # only the table results/tables/clustering-summary.csv
 ```

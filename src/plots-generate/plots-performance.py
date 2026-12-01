@@ -2,8 +2,8 @@
 """
 plots-performance.py
 
-Performance plots of the report (catalog P1-P12 of doc/plots.md; the default set is the one of
-the report: P2, P3, P4, P5, P8, P9, P10, P11).
+Performance plots of the report (catalog P1-P12 of doc/plots.md; the default set is all of them,
+all in the report).
 Reads all the logs in results/logs/<model>/<stage>/*.log and writes PDF files in results/plots/performance/.
 
 Usage (from the root of the repository):
@@ -549,13 +549,13 @@ def p4_strong(ctx, model):
 
 
 def p5_weak(ctx, model):
-    """Weak scaling: synthetic <family>_pNN has N proportional to NN, run on NN cores."""
+    """Weak scaling: synthetic <family>_pC has N proportional to C, run on C cores."""
     # ctx.best_all: the small sizes (p01, p02) are below --min-run as datasets (their runs on
     # 16-32 cores are short), but the WEAK runs (C cores on the file _pC) all have the same work per core
     # as p01 on 1 core: they are checked one by one below
     best, fam = ctx.best_all, ctx.args.family
     d = best[(best.model == model) & best.dataset.str.startswith(fam + "_p")].copy()
-    need(not d.empty, f"no {fam}_pNN dataset")
+    need(not d.empty, f"no {fam}_pC dataset")
     d["C"] = d.dataset.str.extract(r"_p(\d+)$")[0].astype(int)  # size factor = cores of the weak run
     weak = d[(d.label != "sequential") & (d.cores == d.C)]
     short = weak[weak.t_run < ctx.args.min_run]
@@ -590,7 +590,7 @@ def p5_weak(ctx, model):
     ax.set_ylim(0, eff_max * 1.1 + 0.05)
     legend_from(fig, [ax], ncol=2)
     title(fig, "Weak scaling: the data per core is kept constant",
-          f"{MODEL_TXT[model]}, {fam}_pNN on NN cores\n{scale_txt(ctx.args)}")
+          f"{MODEL_TXT[model]}, {fam}_pC on C cores\n{scale_txt(ctx.args)}")
     save(fig, ctx.out, f"P5-weak-{model}", ctx.fmts)
 
 
@@ -870,8 +870,10 @@ def p10_roofline(ctx, model):
 def p12_size(ctx, model):
     """P12 speedup against the size of the dataset, ALL the datasets: one point per (dataset,
     version), on 8 cores (1 node) and on 32 cores (4 nodes). Filled markers = real datasets,
-    empty = synthetic. It shows that the speedup depends on the size, real or synthetic."""
-    best = ctx.best[ctx.best.model == model]
+    empty = synthetic. It shows that the speedup depends on the size, real or synthetic.
+    It uses ctx.best_all: the short datasets too (the --min-run filter would leave only the
+    largest ones, and the point of the plot is the small ones)."""
+    best = ctx.best_all[ctx.best_all.model == model]
     seq = best[best.label == "sequential"].set_index("dataset").t
     need(not seq.empty, "no baseline-sequential run")
     fig, axs = plt.subplots(1, 2, figsize=(FIG_W, 3.0), layout="constrained", sharey=True)
@@ -962,9 +964,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--logs", type=Path, default=ROOT / "results/logs")
     ap.add_argument("--out", type=Path, default=ROOT / "results/plots/performance")
-    # P1 (sweeps), P6 (placement), P7 (ranks x threads) and P12 (speedup vs size) are not in the
-    # report: their runs are short (milliseconds) and say little; they can still be drawn
-    ap.add_argument("--plots", nargs="+", default=["P2", "P3", "P4", "P5", "P8", "P9", "P10", "P11"],
+    # all the plots are in the report; P1 (sweeps) and P12 (speedup vs size) also contain short
+    # runs (milliseconds): the report reads them as trends
+    ap.add_argument("--plots", nargs="+", default=["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8",
+                                                   "P9", "P10", "P11", "P12"],
                     help="IDs to draw (all: P1 ... P12)")
     ap.add_argument("--models", nargs="+", default=MODELS, choices=MODELS)
     ap.add_argument("--placement", default="pack:excl", choices=PLACE_ORDER,

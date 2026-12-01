@@ -839,7 +839,7 @@ All the versions are measured with the same procedure. In this way the times of 
 \end{itemize}
 In Optimization~2 of the full model, $t_{\mathrm{comm}}$ also includes the two copies of the lower triangle: into the communication buffer before sending, and back into \texttt{acc} after the reduction (pack and unpack). Every reported time is the maximum over the ranks, because a parallel run is as slow as its slowest rank. The main metric is the time per iteration, $t_{\mathrm{it}}=(t_E+t_M+t_{\mathrm{comm}})/\text{iterations}$. Different datasets converge in a different number of iterations: the total time depends on this number, the time per iteration does not. This is why $t_{\mathrm{it}}$ allows comparing different datasets and versions. The log also records the compute time of every single rank: the differences between the ranks measure the load imbalance.
 \item \emph{Repetitions.} Every combination (version, layout, dataset) is run 3 times, as separate processes. The plots show the median, with the minimum and the maximum as error bar.
-\item \emph{Placement.} The layouts are run with the PBS placements on shared nodes (\texttt{pack}, \texttt{scatter}) and on nodes reserved for the job (\texttt{pack:excl}, \texttt{scatter:excl}). The figures use reserved nodes only: \texttt{pack:excl} from 1 to 8 cores, on one node, and \texttt{scatter:excl} for 16 and 32 cores, on 2 and 4 nodes. The shared placements are used only to compare the placements with each other (P6, Section~\ref{sec:shown}).
+\item \emph{Placement.} The layouts are run with the PBS placements on shared nodes (\texttt{pack}, \texttt{scatter}) and on nodes reserved for the job (\texttt{pack:excl}, \texttt{scatter:excl}). The figures use reserved nodes only: \texttt{pack:excl} from 1 to 8 cores, on one node, and \texttt{scatter:excl} for 16 and 32 cores, on 2 and 4 nodes. The shared placements are used only to compare the placements with each other (Figures~\ref{fig:p6-diag} and~\ref{fig:p6-full}).
 \item \emph{Ranks $\times$ threads split.} The same cores can be split in different ways between MPI ranks and OpenMP threads. For every core count, the figures show the fastest split of every version, chosen among those with at least 2 ranks per node.
 \item \emph{Stability.} The variability of the 3 repetitions is measured as (maximum $-$ minimum) / median, and it is discussed in Section~\ref{sec:shown}.
 \item \emph{Not controlled.} The jobs do not fix the CPU frequency (turbo), and the network between the nodes is shared with the other users of the cluster.
@@ -1199,43 +1199,87 @@ This section measures only the correctness of the clustering, not the performanc
 \clearpage
 
 \section{Performance Evaluation}\label{sec:perf}
-All the figures of this section are generated from the logs by \repolink{src/plots-generate/plots-performance.py}. The rules are the same in every figure:
+All the figures of this section are generated from the logs by \repolink{src/plots-generate/plots-performance.py}. The figures follow these rules:
 \begin{itemize}
-\item Every point is the median of the 3 repetitions of the time per iteration $t_{\mathrm{it}}$ (Section~\ref{sec:method}); the bar goes from the fastest to the slowest repetition.
-\item All the points are on exclusive nodes: 1 to 8 cores on one node with \texttt{pack:excl}, 16 and 32 cores on 2 and 4 nodes with \texttt{scatter:excl} (Section~\ref{sec:method}); the subtitle of every figure repeats it. Under every core count the axis writes the number of nodes (\texttt{1n}, \texttt{2n}, \texttt{4n}).
-\item For every version and core count the fastest ranks $\times$ threads split with at least 2 ranks per node is shown (Section~\ref{sec:method}): the same rule on every core count, on one node and on several.
-\item Speedup and efficiency are computed against \vseq{} of the same model on the same dataset. The gain of the optimizations (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}) is computed against \vbase{} on the same cores.
-\item Diagonal and full model are never in the same figure.
+\item \emph{Value of a point.} Every measured value is the median of the 3 repetitions (Section~\ref{sec:method}). In the curves of time, speedup and efficiency the value is the time per iteration $t_{\mathrm{it}}$, and the error bar goes from the fastest to the slowest repetition. The other figures (time breakdown, gain of the optimizations, roofline, load imbalance) show other quantities, explained with each figure.
+\item \emph{Nodes.} All the points are measured on exclusive nodes: 1 to 8 cores on one node, with \texttt{pack:excl}; 16 and 32 cores on 2 and 4 nodes, with \texttt{scatter:excl} (Section~\ref{sec:method}). The only exception is the comparison of the placements (Figures~\ref{fig:p6-diag} and~\ref{fig:p6-full}), which also uses shared nodes. In the figures with the number of cores on the x axis, the number of nodes is written under every core count (\texttt{1n}, \texttt{2n}, \texttt{4n}).
+\item \emph{Ranks $\times$ threads.} For every version and core count, the figures show the fastest split between MPI ranks and OpenMP threads, among those with at least 2 ranks per node (Section~\ref{sec:method}); on 1 core the only split is 1 rank $\times$ 1 thread. The rule is the same for every core count, on one node and on several. There are three exceptions: the cost as $K$ and $D$ grow (Figures~\ref{fig:p1-diag} and~\ref{fig:p1-full}) uses a fixed split, 1 rank $\times$ 8 threads; the splits on one node (Figures~\ref{fig:p7-diag} and~\ref{fig:p7-full}) and the load imbalance (Figures~\ref{fig:p11-diag} and~\ref{fig:p11-full}) show all the splits.
+\item \emph{References.} Speedup and efficiency of the strong scaling are computed against \vseq{} of the same model, on the same dataset. The efficiency of the weak scaling (Figures~\ref{fig:p5-diag} and~\ref{fig:p5-full}) is computed against the same version on 1 core. The gain of the optimizations (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}) is computed against \vbase{}, on the same cores.
+\item \emph{Separate models.} The diagonal and the full model are never in the same figure.
 \end{itemize}
 
 \subsection{Datasets Shown and Duration of the Runs}\label{sec:shown}
-\paragraph{Why synthetic datasets} We started from real datasets, mostly medical, because clustering patients is the application we had in mind. The public medical datasets we found, however, are small: nine of the ten tables of Table~\ref{tab:real} have at most 254\,000 rows. On 32 cores a whole EM run on them lasts from 0.1~ms to about 0.1~s, and even the slowest run (one core) exceeds one second only for \texttt{gene\_rnaseq} in the diagonal model and for \texttt{diabetes130} and \texttt{cdc\_diabetes} in the full one. A run so short measures mostly the fixed costs (start and synchronization of the threads, latency of MPI) and the noise of the machine. The spread of the 3 repetitions (maximum minus minimum, over the median) shows it. Over all the measured layouts:
+\paragraph{Why synthetic datasets}
+\begin{itemize}
+\item \emph{Starting point.} We started from real datasets, mostly medical, because clustering patients is the application we had in mind.
+\item \emph{The problem.} The public medical datasets we found are small: nine of the ten datasets of Table~\ref{tab:real} have at most 254\,000 rows. On 32 cores the measured part of a run ($t_E+t_M+t_{\mathrm{comm}}$) lasts from 0.7~ms to 0.19~s. Even on one core it exceeds one second only for \texttt{diabetes130} (1.1~s) and \texttt{cdc\_diabetes} (4.4~s) in the full model; \texttt{gene\_rnaseq}, in the diagonal model, reaches 0.97~s.
+\item \emph{Why it is a problem.} A run so short measures mostly the fixed costs (start and synchronization of the threads, latency of MPI) and the noise of the machine. The spread of the 3 repetitions, that is, (maximum $-$ minimum) / median, shows it. Over all the measured layouts:
 \begin{itemize}
 \item runs shorter than 10~ms: median spread 8.2\%, and above 70\% in one layout out of ten;
-\item runs of 10 to 100~ms: median 4.0\%;
-\item runs longer than 1~s: median 1.7\% (1.0\% on one exclusive node, 2.4\% on reserved multi-node runs).
+\item runs of 10 to 100~ms: median 3.9\%;
+\item runs longer than 1~s: median 1.7\% (1.0\% on one exclusive node, 2.4\% on several reserved nodes).
 \end{itemize}
-On such short runs the differences between the versions are of the same order as the noise, and nothing reliable can be said about the scaling. For this reason we generated the synthetic datasets of Tables~\ref{tab:synth-profiles} and~\ref{tab:weak}: they have the structure of clinical data, but from 250\,000 to 4 million rows, and their runs last from seconds to minutes. Among the real datasets only \texttt{brainweb} (11.9 million voxels of a brain MRI) is large enough.
+On such short runs the differences between the versions are of the same order as the noise. Nothing reliable, therefore, can be said about the scaling.
+\item \emph{The solution.} This is why we generated the synthetic datasets of Tables~\ref{tab:synth-profiles} and~\ref{tab:weak}. They have the structure of clinical data, but from 250\,000 to 4 million rows. Their runs last up to about 20 minutes on one core, and on the largest files of \texttt{synth\_overlap} and \texttt{synth\_rare} they stay above one second even on 32 cores. Among the real datasets, only \texttt{brainweb} (11.9 million voxels of a brain MRI) is large enough.
+\end{itemize}
 
-\paragraph{Only runs of at least one second} A dataset is shown in the figures of this section only if \emph{every} one of its runs (every version, every number of cores, including the fastest one on 32 cores) lasts at least 1~s in the measured part of the run, $t_E+t_M+t_{\mathrm{comm}}$. In this way every point of every figure is a concrete measure, with a spread of a few percent, and not noise. The datasets that pass this rule (in brackets their shortest run) are:
+\paragraph{Only runs of at least one second}
+\begin{itemize}
+\item \emph{The rule.} A dataset is shown in the figures of this section only if \emph{all} its runs last at least 1~s in the measured part, $t_E+t_M+t_{\mathrm{comm}}$: every version and every core count, including the fastest run on 32 cores. In this way every point of the figures is a real measure, with a spread of a few percent, and not noise.
+\item \emph{Datasets that pass the rule} (in brackets the shortest run):
 \begin{itemize}
 \item \emph{diagonal model}: \texttt{brainweb} (21~s), \texttt{synth\_overlap\_p08} (2.8~s), \texttt{synth\_overlap\_p16} (4.8~s) and \texttt{synth\_rare\_p16} (2.0~s);
 \item \emph{full model}: \texttt{brainweb} (21~s), \texttt{synth\_overlap\_p04}, \texttt{p08}, \texttt{p16} (1.3--7.3~s) and \texttt{synth\_rare\_p02}, \texttt{p04}, \texttt{p08}, \texttt{p16} (2.0--20~s).
 \end{itemize}
-They are called the \emph{long datasets} below. The other real datasets (shortest run at most 0.07~s in the diagonal model and 0.09~s in the full one), all the \texttt{synth\_clean} files and the smaller \texttt{synth\_overlap} and \texttt{synth\_rare} files are not shown. The scaling figures use \texttt{brainweb} and two sizes of the synthetic profile with the most work for the model (\texttt{synth\_overlap} for the diagonal model, \texttt{synth\_rare} for the full one); the gain of the optimizations (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}) uses all the long datasets. The weak scaling (Figures~\ref{fig:p5-diag} and~\ref{fig:p5-full}) uses the files \texttt{synth\_overlap\_p}$NN$ on $NN$ cores: every one of these runs lasts at least 6~s, also for the small files, because the data per core is constant.
-
-
-\paragraph{All the results are kept} The datasets not shown were measured with exactly the same procedure, and nothing was deleted: the logs of every run of every dataset (14\,259 runs) are in the repository, in \repolink{results/logs/diagonal} and \repolink{results/logs/full} (one folder per version), the datasets are described in Tables~\ref{tab:real}--\ref{tab:sweeps}, and the same script draws the figures with all the datasets (option \texttt{--min-run 0}). All the figures below are drawn from these logs.
-
-\paragraph{Figures not included} Four more figures, drawn by the same script from the same logs, are only in the repository; they include short runs, so they are a qualitative support:
+Below they are called the \emph{long datasets}.
+\item \emph{Datasets excluded.} The other real datasets (shortest run at most 0.07~s in the diagonal model and 0.09~s in the full one), all the \texttt{synth\_clean} files and the smaller \texttt{synth\_overlap} and \texttt{synth\_rare} files.
+\item \emph{Exceptions.} Three figures do not follow the rule, and their description says so:
 \begin{itemize}
-\item \emph{P1, cost of an iteration against $K$ and $D$} (\repolinkas{results/plots/performance/P1-sweep-diagonal.pdf}{diagonal}, \repolinkas{results/plots/performance/P1-sweep-full.pdf}{full}): the time grows linearly with $K$ and as $D$ (diagonal) or $D^2$ (full), as in Table~\ref{tab:models}, for all the versions (1 node, 1 rank $\times$ 8 threads; Optimization~2 coincides with \vbase{}, since with one rank only the computation counts).
-\item \emph{P6, the four PBS placements} (\repolinkas{results/plots/performance/P6-placement-diagonal.pdf}{diagonal}, \repolinkas{results/plots/performance/P6-placement-full.pdf}{full}), all with the same split (2 ranks $\times$ 4 threads per node): \texttt{pack} puts every request on one node, \texttt{scatter} on shared nodes is the slowest and least stable, and on one node the shared node is slower than the exclusive one. On 8 cores, \vbase{} and Optimization~2 full are 15--22\% slower with \texttt{pack} than with \texttt{pack:excl}, because they depend on the memory bandwidth and on the caches, which the other jobs share; Optimization~1 full is at most 5\% slower. The shared nodes are also less stable: on the runs longer than 1~s the median spread of the 3 repetitions is 1.6\% with \texttt{pack} on one node and 22\% with \texttt{scatter} on several nodes (one layout out of ten above 68\%), because other jobs use the same cores, memory bandwidth and caches. This is why the figures use only \texttt{pack:excl} and \texttt{scatter:excl}.
-\item \emph{P7, ranks $\times$ threads on one node} (\repolinkas{results/plots/performance/P7-ranks-threads-diagonal.pdf}{diagonal}, \repolinkas{results/plots/performance/P7-ranks-threads-full.pdf}{full}), \texttt{pack:excl}: for Optimization~2 the split 8 ranks $\times$ 1 thread is the fastest (Section~\ref{sec:disc-split}); the split 1 rank $\times$ 8 threads is shown here but not used by the other figures (Section~\ref{sec:method}).
-\item \emph{P12, speedup against the number of rows} (\repolinkas{results/plots/performance/P12-size-diagonal.pdf}{diagonal}, \repolinkas{results/plots/performance/P12-size-full.pdf}{full}): all the datasets on 8 and 32 cores; the speedup grows with $N$; on the smallest tables (a few hundred rows) 32 cores are slower than one in the diagonal model and at most as fast as one in the full one, and up to about $10^5$ rows the speedup of \vbase{} stays far from the number of cores (at most 20 on 32 cores).
+\item the weak scaling (Figures~\ref{fig:p5-diag} and~\ref{fig:p5-full}) also uses the small files, but only with the runs of the weak scaling, which all last at least 6~s: the data per core is constant;
+\item the cost as $K$ and $D$ grow (Figures~\ref{fig:p1-diag} and~\ref{fig:p1-full}) uses the files of the sweeps, with $N=250\,000$, whose runs often last a few milliseconds;
+\item the speedup against the number of rows (Figures~\ref{fig:p12-diag} and~\ref{fig:p12-full}) uses all the datasets, precisely to show the small tables.
+\end{itemize}
+\item \emph{Datasets of every figure.}
+\begin{itemize}
+\item Time, speedup, efficiency, time breakdown and roofline: \texttt{brainweb} and two sizes of one synthetic profile, \texttt{p08} and \texttt{p16}. The profile is \texttt{synth\_overlap} for the diagonal model and \texttt{synth\_rare} for the full one.
+\item Gain of the optimizations (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}): all the long datasets.
+\item Weak scaling: the files \texttt{synth\_overlap\_p}$C$; the file for $C$ cores runs on $C$ total cores (Section~\ref{sec:dataset}).
+\item Load imbalance, splits on one node and placements: the largest synthetic file, \texttt{synth\_overlap\_p16} in the diagonal model and \texttt{synth\_rare\_p16} in the full one.
+\item Cost as $K$ and $D$ grow: \texttt{synth\_clean\_p01} and the \texttt{synth\_sweep} files (Table~\ref{tab:sweeps}).
+\item Speedup against the number of rows: all the datasets.
+\end{itemize}
+\end{itemize}
+
+\paragraph{All the results are kept}
+\begin{itemize}
+\item The datasets not shown were measured with exactly the same procedure, and nothing was deleted.
+\item The logs of all the runs (14\,259) are in the repository, in \repolink{results/logs/diagonal} and \repolink{results/logs/full}, with one folder per version. The logs of the sweeps over $K$ and $D$ (264 runs) are in \repolink{results/logs/sweep}. The datasets are described in Tables~\ref{tab:real}--\ref{tab:sweeps}.
+\item The same script draws the figures with all the datasets (option \texttt{--min-run 0}). All the figures below are drawn from these logs.
 \end{itemize}
 
 \subsection{Execution Time and Throughput}
+\paragraph{Cost as $K$ and $D$ grow} (Figures~\ref{fig:p1-diag} and~\ref{fig:p1-full}).
+\begin{itemize}
+\item \emph{How to read the figure.} On the left $K$ varies on \texttt{synth\_clean\_p01}, on the right $D$ varies on the \texttt{synth\_sweep} files ($K=4$); $N=250\,000$ in all the cases (paragraph \emph{Sweeps over $K$ and $D$}). The parallel versions run on 1 node, with 1 rank $\times$ 8 threads; \vseq{} on 1 core. The dashed lines are the reference: time proportional to $K$, to $D$ (diagonal) or to $D^2$ (full). With $N=250\,000$ many runs last a few milliseconds: the figure is to be read as a trend, not as a precise measure.
+\item \emph{Growth with $K$.} \vseq{} and Optimization~1 follow the reference: the time grows almost linearly with $K$, as expected from Table~\ref{tab:models}.
+\item \emph{Growth with $D$.} The time grows more slowly than the reference. In the diagonal model, from $D=5$ to $D=50$, the time of \vseq{} grows only 3 times instead of 10. With small $D$ the costs that do not depend on $D$, such as the exponentials and the logarithms of every cluster, weigh a lot. In the full model the growth approaches $D^2$ only for large $D$.
+\item \emph{\vbase{} and Optimization~2.} They do the same computation and, with a single rank, they do not communicate with other ranks: their curves are close. They are, however, less regular than the others, because on 8 threads an iteration lasts only from a few to a few hundred milliseconds.
+\end{itemize}
+
+\begin{figblock}
+{\centering
+\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P1-sweep-diagonal.pdf}
+\captionof{figure}{Cost of one iteration as $K$ and $D$ grow, diagonal model.}\label{fig:p1-diag}
+\par}
+\end{figblock}
+
+\begin{figblock}
+{\centering
+\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P1-sweep-full.pdf}
+\captionof{figure}{Cost of one iteration as $K$ and $D$ grow, full model.}\label{fig:p1-full}
+\par}
+\end{figblock}
+
 \begin{figblock}
 \paragraph{Diagonal model} (Figure~\ref{fig:p4-diag}). On every core count the three parallel versions have almost the same time per iteration: on 8 cores 0.40--0.44~s on \texttt{brainweb} and 64--66~ms on \texttt{synth\_overlap\_p08}, on 32 cores 0.107--0.115~s and 17.3--17.6~ms. Doubling the cores halves the time, also from one node to 2 and 4 nodes.
 
@@ -1305,6 +1349,26 @@ In the full model \vbase{} and Optimization~2 reach 20~GFLOP/s on \texttt{synth\
 \par}
 \end{figblock}
 
+\paragraph{Speedup e numero di righe} (Figure~\ref{fig:p12-diag} e~\ref{fig:p12-full}).
+\begin{itemize}
+\item \emph{Lettura della figura.} Tutti i dataset, anche quelli brevi esclusi dalle altre figure (Sezione~\ref{sec:shown}), quindi la figura va letta come andamento: un punto per dataset e versione, su 8 core (1 nodo) e su 32 core (4 nodi). I punti pieni sono dataset reali, quelli vuoti sintetici. La linea tratteggiata è lo speedup ideale.
+\item \emph{Risultato.} Lo speedup cresce con il numero di righe $N$. Sulle tabelle più piccole (poche centinaia di righe), su 32 core, lo speedup scende fino a 0.14 nel modello diagonale, cioè 32 core sono più lenti di uno; nel full arriva al massimo a 1.04. Fino a $10^5$ righe lo speedup di \vbase{} su 32 core resta al massimo 14. Oltre $10^6$ righe sale a 27--29 nel diagonale e a 24--27 nel full.
+\end{itemize}
+
+\begin{figblock}
+{\centering
+\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P12-size-diagonal.pdf}
+\captionof{figure}{Speedup in funzione del numero di righe, tutti i dataset, modello diagonale.}\label{fig:p12-diag}
+\par}
+\end{figblock}
+
+\begin{figblock}
+{\centering
+\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P12-size-full.pdf}
+\captionof{figure}{Speedup in funzione del numero di righe, tutti i dataset, modello full.}\label{fig:p12-full}
+\par}
+\end{figblock}
+
 \subsection{Gain of the Optimizations over \texorpdfstring{\vbase}{baseline-MPI-OpenMP}}
 \begin{figblock}
 \paragraph{Diagonal model} (Figure~\ref{fig:p9-diag}, 32 cores, 4 nodes). Optimization~1 needs 0.97--0.99 of the time of \vbase{} (0.92--1.00 on 8 cores of one node): in the diagonal model the fusion gains at most 8\%. Optimization~2 is at 0.97--1.05, i.e.\ the same time as \vbase{} within the variation between the jobs.
@@ -1364,13 +1428,58 @@ In the full model \vbase{} and Optimization~2 reach 20~GFLOP/s on \texttt{synth\
 \par}
 \end{figblock}
 
+\paragraph{Rank $\times$ thread su un nodo} (Figure~\ref{fig:p7-diag} e~\ref{fig:p7-full}).
+\begin{itemize}
+\item \emph{Lettura della figura.} Optimization~2 sul dataset sintetico più grande (\texttt{synth\_overlap\_p16} nel diagonale, \texttt{synth\_rare\_p16} nel full), su 8 core di un nodo (\texttt{pack:excl}), con tutte le suddivisioni possibili. La barra bordata di rosso è la più veloce.
+\item \emph{Risultato.} In entrambi i modelli la suddivisione più veloce è 8 rank $\times$ 1 thread: 0.131~s contro 0.176--0.225~s nel diagonale, 5.32~s contro 5.88--7.19~s nel full (Sezione~\ref{sec:disc-split}).
+\item \emph{1 rank $\times$ 8 thread.} È la seconda più veloce, ma non è usata dalle altre figure. Su 2 e 4 nodi le suddivisioni con un solo rank per nodo non sono state eseguite (Open MPI rifiuta il binding), quindi per avere la stessa regola su ogni numero di core sono escluse ovunque (Sezione~\ref{sec:method}).
+\end{itemize}
+
+\begin{figblock}
+{\centering
+\includegraphics[width=0.6\textwidth]{../../results/plots/performance/P7-ranks-threads-diagonal.pdf}
+\captionof{figure}{Suddivisioni rank $\times$ thread su un nodo (8 core), modello diagonale.}\label{fig:p7-diag}
+\par}
+\end{figblock}
+
+\begin{figblock}
+{\centering
+\includegraphics[width=0.6\textwidth]{../../results/plots/performance/P7-ranks-threads-full.pdf}
+\captionof{figure}{Suddivisioni rank $\times$ thread su un nodo (8 core), modello full.}\label{fig:p7-full}
+\par}
+\end{figblock}
+
+\paragraph{I quattro placement di PBS} (Figure~\ref{fig:p6-diag} e~\ref{fig:p6-full}).
+\begin{itemize}
+\item \emph{Lettura della figura.} Optimization~2 sul dataset sintetico più grande (\texttt{synth\_overlap\_p16} nel diagonale, \texttt{synth\_rare\_p16} nel full), con la stessa suddivisione per tutti i placement: 2 rank $\times$ 4 thread per nodo. Per ogni numero di nodi richiesti ci sono quattro barre: \texttt{pack} e \texttt{scatter}, su nodi condivisi ed esclusivi.
+\item \emph{\texttt{pack}.} Mette tutta la richiesta su un solo nodo, anche quando si chiedono 2 o 4 nodi: un nodo ha 96 core.
+\item \emph{\texttt{scatter} su nodi condivisi.} È il placement più lento e il meno stabile.
+\item \emph{Nodo condiviso o esclusivo.} Su un nodo, nel modello full il nodo condiviso è più lento di quello esclusivo (+10\%). Nel modello diagonale, invece, è più veloce ($-7$\%), con una variabilità tra le ripetizioni dell'11\% sul nodo esclusivo.
+\item \emph{Con la suddivisione migliore.} Su 8 core e sui dataset lunghi del modello full, \vbase{} e Optimization~2 sono più lente del 15--22\% con \texttt{pack} che con \texttt{pack:excl}: dipendono dalla banda di memoria e dalle cache, che gli altri job condividono. Optimization~1 è più lenta al massimo del 5\%.
+\item \emph{Stabilità.} Sulle esecuzioni oltre 1~s la variabilità mediana delle 3 ripetizioni è 1.6\% con \texttt{pack} su un nodo e 22\% con \texttt{scatter} su più nodi (oltre il 68\% in un layout su dieci). Il motivo è che altri job usano gli stessi core, la stessa banda di memoria e le stesse cache. Per questo le altre figure usano solo \texttt{pack:excl} e \texttt{scatter:excl}.
+\end{itemize}
+
+\begin{figblock}
+{\centering
+\includegraphics[width=0.6\textwidth]{../../results/plots/performance/P6-placement-diagonal.pdf}
+\captionof{figure}{Effetto del placement di PBS sul tempo per iterazione, modello diagonale.}\label{fig:p6-diag}
+\par}
+\end{figblock}
+
+\begin{figblock}
+{\centering
+\includegraphics[width=0.6\textwidth]{../../results/plots/performance/P6-placement-full.pdf}
+\captionof{figure}{Effetto del placement di PBS sul tempo per iterazione, modello full.}\label{fig:p6-full}
+\par}
+\end{figblock}
+
 \subsection{Weak Scaling}
 \begin{figblock}
-\paragraph{Diagonal model} (Figure~\ref{fig:p5-diag}). The file \texttt{synth\_overlap\_p}$NN$ has $NN$ times the rows of \texttt{synth\_overlap\_p01} and runs on $C=NN$ cores, so the data per core is constant; the efficiency of a version is its own time on one core divided by its time on $C$ cores. The three versions behave the same: between 0.87 and 0.99 on one node, and 0.87--0.88 on 16 cores (2 nodes).
+\paragraph{Diagonal model} (Figure~\ref{fig:p5-diag}). The file \texttt{synth\_overlap\_p}$C$ has $C$ times the rows of \texttt{synth\_overlap\_p01} and runs on $C$ cores, so the data per core is constant; the efficiency of a version is its own time on one core divided by its time on $C$ cores. The three versions behave the same: between 0.87 and 0.99 on one node, and 0.87--0.88 on 16 cores (2 nodes).
 
 {\centering
 \includegraphics[width=0.52\textwidth]{../../results/plots/performance/P5-weak-diagonal.pdf}
-\captionof{figure}{Weak scaling, diagonal model: \texttt{synth\_overlap\_p}$NN$ on $NN$ cores.}\label{fig:p5-diag}
+\captionof{figure}{Weak scaling, diagonal model: \texttt{synth\_overlap\_p}$C$ on $C$ cores.}\label{fig:p5-diag}
 \par}
 \end{figblock}
 
@@ -1379,7 +1488,7 @@ In the full model \vbase{} and Optimization~2 reach 20~GFLOP/s on \texttt{synth\
 
 {\centering
 \includegraphics[width=0.52\textwidth]{../../results/plots/performance/P5-weak-full.pdf}
-\captionof{figure}{Weak scaling, full model: \texttt{synth\_overlap\_p}$NN$ on $NN$ cores.}\label{fig:p5-full}
+\captionof{figure}{Weak scaling, full model: \texttt{synth\_overlap\_p}$C$ on $C$ cores.}\label{fig:p5-full}
 \par}
 \end{figblock}
 
