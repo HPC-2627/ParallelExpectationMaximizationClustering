@@ -6,7 +6,7 @@ Plot IDs in the tables: `P1`–`P12` = performance plots, `C1`–`C6` = clusteri
 
 File size of the data file (`.bin`), without the labels file; KB/MB = $10^3$/$10^6$ bytes.
 
-Notation: $C$ = total number of cores, $C = P \cdot T$ ($P$ MPI ranks × $T$ OpenMP threads per rank). Every synthetic profile has one file per $C \in \{1,2,4,8,16\}$, suffix `_pNN`, with $250\,000 \cdot C$ rows (weak scaling on $C$ cores; the same file is reused for the strong scaling on any number of cores).
+Notation: $C$ = total number of cores, $C = P \cdot T$ ($P$ MPI ranks × $T$ OpenMP threads per rank). Every synthetic profile has one file per $C \in \{1,2,4,8,16\}$, suffix `_p`$C$, with $250\,000 \cdot C$ rows (weak scaling on $C$ cores; the same file is reused for the strong scaling on any number of cores).
 
 ## 1. Overview
 
@@ -51,7 +51,7 @@ Notation: $C$ = total number of cores, $C = P \cdot T$ ($P$ MPI ranks × $T$ Ope
 
 One file per $C$, run on $C$ cores: every core always has $N_0 = 250\,000$ rows. The files of a profile are nested (the file for $C = 2$ contains the rows of the one for $C = 1$, plus other $N_0$ rows). The weak scaling stops at 16 cores, the largest file.
 
-| $C$ (file `_pNN`) | Rows | `synth_clean` | `synth_overlap` | `synth_rare` | Labels |
+| $C$ (file `_p`$C$) | Rows | `synth_clean` | `synth_overlap` | `synth_rare` | Labels |
 |---|---|---|---|---|---|
 | 1 | 250 000 | 20 MB | 40 MB | 100 MB | 1 MB |
 | 2 | 500 000 | 40 MB | 80 MB | 200 MB | 2 MB |

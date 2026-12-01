@@ -46,7 +46,7 @@ C is the TOTAL number of cores, C = P * T (P MPI ranks x T OpenMP threads per ra
 report. Every rank reads one contiguous block of N/P rows, which its T threads split again, so
 every core always has N0 rows.
 For every profile a SEPARATE FILE is created for each number of cores C, for example
-synth_clean_p01.bin, synth_clean_p02.bin, synth_clean_p04.bin, ... (the suffix _pNN is C):
+synth_clean_p01.bin, synth_clean_p02.bin, synth_clean_p04.bin, ... (the suffix _pC is the number of cores C):
 each file contains exactly N0 * C rows, so the program only has to be given the right file,
 without having to remember how many rows to use. It is the clearest choice for the repository
 and for the explanation.
@@ -61,11 +61,11 @@ default parameters.
 -------------------------------------------------------------------------------------------------------------------------
 FILE FORMAT (in data/synthetic/<profile>/, one folder per profile:
   synth_clean/, synth_overlap/, synth_rare/)
-  <name>_pPP.bin         (PP = number of cores C, two digits: p01, p02, p04, p08, p16)
+  <name>_pC.bin          (C = number of cores, two digits: p01, p02, p04, p08, p16)
                      header: 2 32-bit integers (N, D), then N*D double numbers (8 bytes)
                      in row-major order (row 0, row 1, ...).
                      In C:  fread(&N,4,1,f); fread(&D,4,1,f); fread(X, 8, N*D, f);
-  <name>_pPP.labels.bin  N 32-bit integers: the true subgroup of every row (-1 = outlier).
+  <name>_pC.labels.bin   N 32-bit integers: the true subgroup of every row (-1 = outlier).
                      Used only to check the results, NOT by the EM.
   <name>.json        ONE per profile: profile parameters, names of the variables, means and
                      standard deviations used for the standardization (the same for all the
