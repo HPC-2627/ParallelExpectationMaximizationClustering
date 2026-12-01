@@ -45,12 +45,12 @@
 
 ### Markdown files
 - [ ] Read [`README.md`](../README.md)
-- [ ] Read [`doc/datasets.md`](../doc/datasets.md)
-- [ ] Read [`doc/em-explained.md`](../doc/em-explained.md)
-- [ ] Read [`doc/exec-cluster.md`](../doc/exec-cluster.md)
-- [ ] Read [`doc/exec-visual.md`](../doc/exec-visual.md)
-- [ ] Read [`doc/papers_and_references.md`](../doc/papers_and_references.md)
-- [ ] Read [`doc/plots.md`](../doc/plots.md)
+- [x] Read [`doc/datasets.md`](../doc/datasets.md)
+- [x] Read [`doc/em-explained.md`](../doc/em-explained.md)
+- [x] Read [`doc/exec-cluster.md`](../doc/exec-cluster.md)
+- [x] Read [`doc/exec-visual.md`](../doc/exec-visual.md)
+- [x] Read [`doc/papers_and_references.md`](../doc/papers_and_references.md)
+- [x] Read [`doc/plots.md`](../doc/plots.md)
 - [ ] Read [`doc/script.md`](../doc/script.md)
 - [ ] Read [`results/tables/hardware.md`](../results/tables/hardware.md)
 - [ ] Read [`results/tables/node-memory.md`](../results/tables/node-memory.md)
