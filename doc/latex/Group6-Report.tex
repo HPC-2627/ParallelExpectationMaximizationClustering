@@ -1314,11 +1314,19 @@ Below they are called the \emph{long datasets}.
 \par}
 \end{figblock}
 
-\par\medskip\noindent\textcolor{red}{\textbf{[DONE UNTIL HERE (Mike).]}}\par\medskip
+
+\paragraph{Throughput: roofline} (Figures~\ref{fig:p10-diag} and~\ref{fig:p10-full}).
+\begin{itemize}
+\item \emph{What the figure shows.} How much useful work every version does per second, on 8 cores of one node (\texttt{pack:excl}), with the fastest split. There is one panel per dataset, the same as in the previous figures. The vertical axis is GFLOP/s, that is, billions of operations per second, computed on the computation time only ($t_E+t_M$, without the communication). The horizontal axis is the arithmetic intensity: how many operations are done for every byte read from or written to memory.
+\item \emph{How FLOP and bytes are counted.} They are not measured with hardware counters: they are counted on the formulas, in \texttt{include/perfmodel.h}. The count is the same for all the versions of a model, so a higher point means more useful work per second. \texttt{exp} and \texttt{log} count as a single operation: the values are therefore a lower bound.
+\item \emph{The lines: the limits of the node.} The solid line is the limit of 8 cores: on the left the memory bandwidth (97~GB/s, measured with STREAM), on the right the computation peak with the AVX-512 units (589~GFLOP/s). The dashed line is the peak of our binaries, compiled without \texttt{-march} and therefore with SSE2 instructions (74~GFLOP/s). The knee, the vertical dotted line, is at 6~FLOP/byte: on its left a code is limited by memory, on its right by computation.
+\item \emph{Overlapping points.} \vbase{} and Optimization~2 do the same computation and fall on the same point: they are drawn one inside the other.
+\item \emph{Diagonal model.} On the synthetic files all the versions do about 23~GFLOP/s. They are on the left of the knee, but far below the memory limit: with 1.9~FLOP/byte the limit is about 180~GFLOP/s, so they use only about 13\% of the bandwidth. Optimization~1 fuses E-step and M-step: it reads the data only once and does not write the responsibilities, and its intensity rises from 1.9 to 4.6~FLOP/byte. The speed, however, stays the same.
+\item \emph{\texttt{brainweb}.} With $D=1$ and $K=12$ the matrix of the responsibilities is 12 times larger than the data. \vbase{} and Optimization~2 have the lowest intensity (0.9~FLOP/byte), and all the versions do 5.4--5.9~GFLOP/s, in both models.
+\item \emph{Full model.} On the \texttt{synth\_rare} files \vbase{} and Optimization~2 do about 25~GFLOP/s, Optimization~1 48--49~GFLOP/s: for the same useful work, the blocks of rows make it 2 times faster. On these files all the versions are on the right of the knee (from 36 to 78~FLOP/byte), that is, limited by computation. Optimization~1 reaches 65--66\% of the SSE2 peak of our binaries, but only 8\% of the AVX-512 peak of the node.
+\end{itemize}
 
 \begin{figblock}
-\paragraph{Throughput: roofline} (Figures~\ref{fig:p10-diag} and~\ref{fig:p10-full}). The FLOP and the bytes are the analytic count of \texttt{include/perfmodel.h}, the same for all the versions of a model, so a higher point means more useful work per second (\texttt{exp} and \texttt{log} count as 1 FLOP, so the values are a lower bound). The roofs are those of the 8 cores of one node: peak of the AVX-512 units (589~GFLOP/s), peak of our binaries as compiled (SSE2, 74~GFLOP/s) and STREAM bandwidth (97~GB/s). In the diagonal model all the versions reach about 23~GFLOP/s on \texttt{synth\_overlap} (30 on \texttt{synth\_rare\_p16}), far below both roofs: the fusion of Optimization~1 raises the arithmetic intensity from 1.9 to 4.6~FLOP/byte (the data is read once and the responsibilities are never written), but this does not change the speed. On \texttt{brainweb} ($D=1$, $K=12$) the matrix of the responsibilities is 12 times larger than the data and \vbase{} has the lowest intensity (0.9~FLOP/byte).
-
 {\centering
 \includegraphics[width=0.82\textwidth]{../../results/plots/performance/P10-roofline-diagonal.pdf}
 \captionof{figure}{Roofline of one node (8 cores), diagonal model.}\label{fig:p10-diag}
@@ -1326,13 +1334,12 @@ Below they are called the \emph{long datasets}.
 \end{figblock}
 
 \begin{figblock}
-In the full model \vbase{} and Optimization~2 reach 20~GFLOP/s on \texttt{synth\_overlap} and 25~GFLOP/s on \texttt{synth\_rare}, Optimization~1 42 and 48--49~GFLOP/s: the blocks of rows make it 2.0 times faster on the same useful work, at 58--67\% of the roof of the SSE2 binaries.
-
 {\centering
 \includegraphics[width=0.82\textwidth]{../../results/plots/performance/P10-roofline-full.pdf}
 \captionof{figure}{Roofline of one node (8 cores), full model.}\label{fig:p10-full}
 \par}
 \end{figblock}
+\par\medskip\noindent\textcolor{red}{\textbf{[DONE UNTIL HERE (Mike).]}}\par\medskip
 
 \subsection{Strong Scaling: Speedup and Efficiency}
 \begin{figblock}
