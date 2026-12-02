@@ -509,7 +509,7 @@ Weak scaling: $N=250\,000\cdot C$, $C\in\{1,2,4,8,16\}$ cores ($C=P\cdot T$); th
 \perfplot{P4-strong-full}
 \begin{itemize}
 \item \optone{} $\approx$\textbf{2$\times$ faster} than \vbase{} at \emph{every} core count, already on 1 core (19.4 s vs 33.6 s of \vseq{} on \texttt{synth\_rare\_p16}).
-\item \vbase{} and \opttwo{} share the computation $\Rightarrow$ same curve. On \texttt{brainweb} ($D=1$) nothing to block: \optone{} only 8--12\% faster.
+\item \vbase{} and \opttwo{} share the computation $\Rightarrow$ same curve. On \texttt{brainweb} ($D=1$) nothing to block: \optone{} only 8--13\% faster.
 \end{itemize}
 \end{frame}
 
@@ -647,7 +647,7 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 \begin{itemize}
 \item \vbase{}, \opttwo{}: fastest with \textbf{1 thread per rank}; with 2 r $\times$ 4 t up to \textbf{1.9$\times$ slower} on one node (4.0$\times$ on 4 nodes), ranks imbalanced (6--19\% median), others wait 8--111 ms/iteration.
 \item Cause: \textbf{false sharing} of per-thread buffers + (full) Cholesky on the master thread only.
-\item \optone{} removed both: \textbf{within 7\%} across splits, balanced within 2.5\%.
+\item \optone{} removed both: \textbf{within 8\%} across splits, balanced within 2.5\%.
 \item Not the hardware: ranks on 4- and 6-channel nodes within 1\% of each other.
 \end{itemize}
 \end{column}
@@ -660,7 +660,7 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 \begin{frame}{Discussion}
 \small
 \begin{description}
-\item[Size decides] On the real medical tables (all but \texttt{brainweb}) \vseq{} is enough (runs of milliseconds). The parallel versions pay off from $\approx$0.5 M rows (full) and $\approx$2 M rows (diagonal).
+\item[Size decides] On the real medical tables (all but \texttt{brainweb}) \vseq{} is enough (runs of at most 0.19 s on 32 cores). The parallel versions pay off from $\approx$0.5 M rows (full) and $\approx$2 M rows (diagonal).
 \item[Computation is the bottleneck] \optone{} full is 2$\times$ faster at every core count because every core does more useful work. In the diagonal model there is nothing to block.
 \item[Communication is not] \opttwo{} works as designed and removes most of the collective cost, but collectives are $\le$4\% of an iteration: up to 32 cores the time of an iteration is dominated by the local computation, not by the communication. Its regime (short iterations on many nodes) is exactly the noisy one we excluded.
 \item[Threads need care] False sharing, not the memory of the nodes, explains the slow and imbalanced thread-heavy splits.

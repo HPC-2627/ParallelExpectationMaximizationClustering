@@ -2,41 +2,95 @@
 \section{Discussion}\label{sec:discussion}
 
 \subsection{When the Parallelization Pays Off}
-What decides whether the parallel versions are useful is the amount of work per iteration, not whether the data is real or generated. On the real medical tables a whole run of the parallel versions lasts at most about 0.1~s, the times are dominated by fixed costs and noise, and \vseq{} is already enough; this is why they are not in the figures (Section~\ref{sec:shown}). On \texttt{brainweb}, the only large real dataset, and on the synthetic files from 2 million rows up in the diagonal model and from 0.5 million in the full one, every run lasts seconds to minutes, and there the hybrid code scales: up to 29 (diagonal) and 52 (full) times faster than \vseq{} on 32 cores. The synthetic files were needed exactly to reach this regime with data shaped like the clinical one.
-
-\subsection{Optimization 1: The Bottleneck Was the Computation}
-Optimization~1 is the clear winner in the full model and almost a tie in the diagonal one (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}), for the reason the rest of the analysis points to: the time of an iteration is the time of the computation.
 \begin{itemize}
-\item In the full model the blocks of rows make every core faster (2.0 times more useful FLOP/s on the same node, Figure~\ref{fig:p10-full}), which gives the 1.7--1.9 over \vseq{} on one core, the factor of about 2 over \vbase{} at every core count and the speedup of about 50 on 32 cores.
-\item In the diagonal model there is nothing to block. The fusion raises the arithmetic intensity (from 1.9 to 4.6~FLOP/byte), but the speed does not change (same GFLOP/s, Figure~\ref{fig:p10-diag}), and with its fastest split \vbase{} is within 8\% of Optimization~1.
-\item What Optimization~1 changes in both models is the behaviour with threads. Without false sharing and with one parallel region per iteration, it is as fast with 2 ranks $\times$ 4 threads as with 8 ranks $\times$ 1 thread (at most 7\% apart), and its ranks are balanced with every split (Section~\ref{sec:disc-split}).
+\item \emph{What matters.} What matters is how much work there is in every iteration, not whether the data are real or generated (Figures~\ref{fig:p12-diag} and~\ref{fig:p12-full}).
+\item \emph{Real medical tables.} They are small: on 32 cores a run of the parallel versions lasts at most 0.19~s, and on one core \vseq{} takes at most 4.4~s. On runs this short the times measure mostly the fixed costs and the noise, and \vseq{} is already enough.
+\item \emph{Large datasets.} They are \texttt{brainweb}, the only large real dataset, and the largest synthetic files (Section~\ref{sec:shown}). Here every run lasts from about one second to about twenty minutes, and the hybrid code scales well: on 32 cores it is up to 29.4 times faster than \vseq{} in the diagonal model, and up to 52.5 times in the full model.
+\item \emph{Why synthetic data.} They were needed exactly to reach this amount of work with data that have the structure of the clinical ones.
 \end{itemize}
 
-\subsection{Optimization 2: What the Saved Communication Is Worth}\label{sec:disc-opt2}
-Optimization~2 does what it was designed for: with the same split, the cost of the collectives that is not waiting drops from 0.60 to 0.08~ms per iteration in the diagonal model and from 6.5 to 0.5~ms in the full one with 2 ranks $\times$ 4 threads per node, and from 0.62 to 0.38~ms and from 1.57 to 0.77~ms with 8 ranks $\times$ 1 thread per node (Section~\ref{sec:breakdown}, 32 cores). In the diagonal model the message is a few hundred bytes, so the saving is one latency per iteration. In the full model Optimization~1, which sends the same two messages as \vbase{}, has a collective cost close to Optimization~2 (0.58 against 0.50~ms with 2 ranks $\times$ 4 threads): the bytes saved by the packed triangle are not visible, and most of the cost of \vbase{} is the second synchronization point, where the ranks that were faster in the M-step wait again.
+\subsection{Optimization~1: The Bottleneck Was the Computation}
+Almost all the time of an iteration is computation (Section~\ref{sec:breakdown}). This is why the optimization that makes the computation faster, Optimization~1, matters most (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}).
+\begin{itemize}
+\item \emph{Diagonal model.} Here Optimization~1 gains little: with its fastest division, \vbase{} stays within 8\% of its time. The fusion of E-step and M-step reads the data only once, and the arithmetic intensity rises from 1.9 to 4.6~FLOP/byte. The speed of the computation, however, stays the same (Figure~\ref{fig:p10-diag}).
+\item \emph{Full model.} Here Optimization~1 clearly wins. The blocks of rows do about 2 times more useful FLOP per second on the same node (Figure~\ref{fig:p10-full}). This is why Optimization~1 is 1.7--1.9 times faster than \vseq{} already on one core, about 2 times faster than \vbase{} at every core count, and reaches a speedup of about 50 on 32 cores.
+\item \emph{The threads, in both models.} Optimization~1 has no false sharing and uses a single parallel region per iteration. This is why its time changes by at most 8\% between the rank $\times$ thread divisions, and its ranks are balanced with every division (Section~\ref{sec:disc-split}).
+\end{itemize}
 
-On the long datasets, however, the collectives are at most 4\% of an iteration, so the saving is within the variation between the jobs: Optimization~2 is at 0.97--1.05 of \vbase{} in Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}. The design expected the gain ``where the communication matters (several nodes, small datasets with short iterations)'' (Section~\ref{sec:design}): those are exactly the runs of a few milliseconds that we exclude, because on them the noise (median spread 8\%) is as large as the effect. Optimization~2 is correct and removes most of the communication cost, but on these datasets and on this network the communication was not the bottleneck.
+\subsection{Optimization~2: What the Saved Communication Is Worth}\label{sec:disc-opt2}
+\begin{itemize}
+\item \emph{It does reduce the communication.} On 32 cores, with 2 ranks $\times$ 4 threads per node, the cost of the collectives drops from 0.60~ms to 0.08~ms per iteration in the diagonal model, and from 6.5~ms to 0.50~ms in the full model (Section~\ref{sec:breakdown}).
+\item \emph{But the communication weighs little.} On the long datasets the collectives are at most 4\% of an iteration. The saving is therefore hardly visible in the times: Optimization~2 takes from 0.97 to 1.05 times the time of \vbase{} (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}).
+\item \emph{Where it would help.} The gain was expected for short iterations: several nodes and little work per rank (Section~\ref{sec:opt2-diag}). These are exactly the runs of a few milliseconds that we exclude, because on them the noise (8\% median) is as large as the effect.
+\item \emph{In short.} Optimization~2 works as designed, but on these datasets and on this network the communication was not the bottleneck.
+\end{itemize}
 
 \subsection{Rank/Thread Split and Load Imbalance}\label{sec:disc-split}
 \begin{itemize}
-\item \emph{The split.} For \vbase{} and Optimization~2 the fastest split is always one thread per rank (8 ranks $\times$ 1 thread per node). With 2 ranks $\times$ 4 threads they are 1.3--1.9 times slower on one node and 1.3--4.0 times slower on 4 nodes. The cause is their computation with threads: the false sharing of the per-thread buffers and, in the full model, the Cholesky factorizations done by the master thread while the others wait (Section~\ref{sec:design}). Optimization~1, which removed both, changes by at most 7\% between the splits. With the split of the figures the step from 8 to 16 cores (one to two nodes) is like the others (Figures~\ref{fig:p2-diag} and~\ref{fig:p2-full}): up to 4 nodes the network does not slow down the scaling.
-\item \emph{The imbalance.} The rows are split evenly, so the imbalance does not come from the amount of work. It does not come from the memory of the nodes either: in the runs with 2 ranks $\times$ 4 threads per node, with the configuration of the nodes and the node of every rank (\repolink{results/tables/node-memory.md}), the ranks on 4- and 6-channel nodes compute on average within 1\% of each other, and the node \texttt{hpc3-c12-n31} is 6--10\% slower than the average of its run in \vbase{} but not in Optimization~1 (1.00). It comes from the threads: with one thread per rank the slowest rank of \vbase{} and Optimization~2 computes at most 7\% more than the average (median 0.2--2.8\%), with 2 or 4 threads per rank 6--19\% (median) and up to 46\%, and the other ranks wait 8--111~ms per iteration (Section~\ref{sec:breakdown}). Optimization~1 stays within 2.5\% (median) with every split.
+\item \emph{The best division.} For \vbase{} and Optimization~2 the fastest division is almost always one thread per rank (8 ranks $\times$ 1 thread per node). With 2 ranks $\times$ 4 threads they are 1.3 to 1.9 times slower on one node, and 1.3 to 4.0 times on 4 nodes. There is a single exception: Optimization~2 diagonal on \texttt{brainweb}, on 8 cores, where 2 ranks $\times$ 4 threads is 5\% faster.
+\item \emph{Why the threads slow down.} In \vbase{} and Optimization~2 the threads write into nearby buffers and disturb each other (false sharing). In the full model, moreover, the Cholesky factorizations are done by a single thread, while the others wait (Section~\ref{sec:design}). Optimization~1 has neither problem: its time changes by at most 8\% between the divisions.
+\item \emph{The network.} With the division of the figures, going from 8 to 16 cores, that is, from one to two nodes, costs as much as the other doublings (Figures~\ref{fig:p2-diag} and~\ref{fig:p2-full}): up to 4 nodes the network does not slow down the scaling.
+\item \emph{The imbalance does not come from the data or from the memory.} The rows are split evenly among the ranks. The memory of the nodes does not matter either: the ranks on nodes with 2, 4 or 6 memory channels compute on average almost in the same time, within 2\% (\repolink{results/tables/node-memory.md}).
+\item \emph{It comes from the threads.} In every run we look at how much longer the slowest rank computes than the average of the ranks of that run; the values below are the median over all the runs (Section~\ref{sec:breakdown}). In \vbase{} and Optimization~2, with a single thread per rank, the slowest rank computes 0.2 to 2.8\% more than the others: the ranks are balanced. With 2 or 4 threads per rank, instead, it computes 6 to 19\% more, and at every iteration the other ranks wait for it from 8 to 111~ms. In Optimization~1 it stays within 2.5\% with every division.
 \end{itemize}
 
 \subsection{Comparison with Related Work}\label{sec:related-cmp}
-We compare only numbers measured in the same conditions as in the papers (same reference, same kind of parallelism); absolute times are not compared, because hardware, compiler and data differ.
 \begin{itemize}
-\item \emph{Sanderson and Curtin~\cite{sanderson}} use per-thread accumulators, the technique of our \vbase{} (diagonal model, OpenMP only, 16 threads on two sockets, $N=10^6$, $D=100$, $K=100$). They report about $10\times$ over one thread (efficiency about 0.63, $k$-means included) and attribute the loss to the overheads of OpenMP and of the reduction and to memory contention. With OpenMP only on one node (1 rank $\times$ 8 threads) our \vbase{} diagonal reaches 3.1--4.2$\times$ over its own one-core run (efficiency 0.39--0.53), a similar loss; in our case the cause is the false sharing of the per-thread buffers, and Optimization~1, which removes it, reaches 7.3--7.5$\times$ (0.91--0.94).
-\item \emph{Lee et al.~\cite{lee2016}} run one thread per component on a 4-core machine (skew-$t$ mixtures): 2--2.5$\times$ with 3--4 threads on small datasets, 1.4--2.5$\times$ on a normal mixture of 145\,751 rows. With 4 threads (OpenMP only) our versions reach 2.2--3.8$\times$ (Optimization~1 3.6--3.8$\times$). They do not measure the fusion of the E- and M-step separately, so our gain from the fusion cannot be compared with theirs. The difference that matters is the decomposition: one thread per component limits the parallelism to $K$ threads, one block of rows per thread scales with $N$ (here up to 32 cores).
-\item \emph{Lee et al.~\cite{lee2020}} run EM on 2 and 3 machines on a dataset of 202 rows and gain only 2\% and 4.5\%, because of the network. We observe the same on our smallest tables, where 32 cores are slower than one or at most as fast (P12 in the repository), while on the large datasets Optimization~1 gains 3.7--4.0$\times$ from 1 to 4 nodes.
-\item \emph{Kwedlo~\cite{kwedlo}} is the closest work to Optimization~1 full: full model, same metric (time per iteration), one node. His blocked level-3 variant is 1.75--2.75$\times$ faster than the best level-2 one on 24 cores, with a parallel efficiency of at least 83\%. On one node our Optimization~1 full is 2.0--2.1$\times$ faster than \vbase{} on 8 cores (and on one core) and, with OpenMP only, has an efficiency of 0.89--0.92 on 8 threads. The ranges agree, with three differences: our Optimization~1 also fuses the two steps, our \vbase{} is written by hand row by row (not with level-2 BLAS of a vendor library), and our $K$ is much smaller (5--6 against 20--100). His observation that the gain grows with $D$ cannot be checked here, because our two synthetic profiles also differ in $K$ and structure. Our ratio on 32 cores (1.95--2.07) is the same as on one node, because with the split of the figures the ranks of \vbase{} are balanced.
+\item \emph{What we compare.} Only the speedup, that is, how many times a parallel version is faster than the reference one, measured in the same conditions as the paper: same reference and same kind of parallelism. We do not compare absolute times, because hardware, compiler and data differ.
 \end{itemize}
-The other works are not compared numerically: Machlica et al.~\cite{machlica} measure SIMD alone (2.4--3.6$\times$ on one core), which we did not isolate (in Optimization~1 full it is combined with the blocks and the fusion); \cite{byu} is a 1998 study of another model; \cite{yin} and \cite{srivastava} change the algorithm and the number of iterations.
+
+\paragraph{Sanderson and Curtin~\cite{sanderson}}
+\begin{itemize}
+\item \emph{What they do.} They parallelize EM with the diagonal model, with OpenMP only. Every thread sums its rows in its own accumulators, which are summed at the end: it is the same technique as our \vbase{}. They use 16 threads on two sockets, with $N=10^6$, $D=100$ and $K=100$.
+\item \emph{What they obtain.} About $10\times$ over one thread, that is, an efficiency of about 0.63. They attribute the loss to the costs of OpenMP and of the reduction, and to the contention on memory.
+\item \emph{What we obtain.} With OpenMP only on one node (1 rank $\times$ 8 threads), our \vbase{} diagonal is 3.1--4.2$\times$ faster than its run on one core: efficiency 0.39--0.53, so an even larger loss. In our case the cause is the false sharing of the per-thread buffers. Optimization~1, which removes it, reaches 7.3--7.5$\times$, that is, an efficiency of 0.91--0.94.
+\item \emph{Who does better.} Their code is more efficient than our \vbase{} (0.63 against 0.39--0.53), even though it uses twice the threads on two sockets. Our Optimization~1, instead, is more efficient than their code (0.91--0.94 against 0.63). Note, however, that their measurement also includes the initial $k$-means.
+\end{itemize}
+
+\paragraph{Lee et al.~\cite{lee2016}}
+\begin{itemize}
+\item \emph{What they do.} They assign one thread to every cluster, on a machine with 4 cores.
+\item \emph{What they obtain.} 2--2.5$\times$ with 3--4 threads on the small datasets, and 1.4--2.5$\times$ on a dataset of 145\,751 rows.
+\item \emph{What we obtain.} With OpenMP only and 4 threads (1 rank $\times$ 4 threads), on the long datasets, every version against its own run on one core:
+\begin{itemize}
+\item \vbase{}: 2.2--3.6$\times$;
+\item Optimization~2: 2.3--3.7$\times$;
+\item Optimization~1: 3.6--3.8$\times$.
+\end{itemize}
+\item \emph{Who does better.} With the same number of threads, all our versions do at least as well as theirs (2--2.5$\times$). \vbase{} and Optimization~2 are on a par in the worst case, and better in the other cases. Optimization~1 is always better: 3.6--3.8$\times$, more than their maximum.
+\item \emph{The difference that matters.} One thread per cluster allows at most $K$ threads: with our $K$, from 2 to 12, at most 12 cores would be used. We, instead, give every thread a block of rows, and the rows are millions: this is why our code scales up to 32 cores.
+\end{itemize}
+
+\paragraph{Lee et al.~\cite{lee2020}}
+\begin{itemize}
+\item \emph{What they do.} They run EM on 2 and 3 machines, with a dataset of 202 rows.
+\item \emph{What they obtain.} A gain of only 2 and 4.5\%, because the network costs more than what is gained by dividing the work.
+\item \emph{What we obtain.} The same on our smallest tables: on 32 cores they are slower than on one core, or at most as fast (Figures~\ref{fig:p12-diag} and~\ref{fig:p12-full}). On the large datasets, instead, Optimization~1 is 3.7--4.0$\times$ faster on 4 nodes than on one node: with enough rows, the network is no longer a problem.
+\item \emph{Who does better.} On the small datasets neither gains: it is a limit of the problem, not of the code. Their result on several machines concerns only a small dataset, so on the large datasets we have no number of theirs to compare. Our code shows that, with enough rows, several nodes pay off.
+\end{itemize}
+
+\paragraph{Kwedlo~\cite{kwedlo}}
+\begin{itemize}
+\item \emph{What he does.} It is the work closest to Optimization~1 full: full model, time per iteration, one node. He divides the rows into blocks, as we do, and uses level-3 BLAS operations for the blocks.
+\item \emph{What he obtains.} On 24 cores his blocked version is 1.75--2.75$\times$ faster than his best version without blocks, with a parallel efficiency of at least 0.83.
+\item \emph{What we obtain.} Optimization~1 full is 2.0--2.1$\times$ faster than \vbase{}, both on one core and on 8 cores, and 1.95--2.07$\times$ on 32 cores. With OpenMP only it has an efficiency of 0.89--0.92 with 8 threads. The results are therefore similar to his.
+\item \emph{The differences.} Our Optimization~1 also fuses E-step and M-step; our \vbase{} is written by hand row by row, not with the BLAS libraries; our $K$ is much smaller (5--6 against 20--100). Kwedlo also observes that the gain grows with $D$: here we cannot check it, because our two synthetic files also differ in $K$ and in the structure of the data.
+\item \emph{Who does better.} Our gain, 2.0--2.1$\times$, lies inside his range (1.75--2.75$\times$), so the two approaches are equivalent in the cases we measured. His maximum, however, is higher: in his tests the gain grows with $D$, and his $K$ are much larger than ours, so the blocks have more work to speed up. We did not measure those cases, so we cannot say whether Optimization~1 would reach the same value.
+\end{itemize}
+
+\paragraph{The other works}
+These works cannot be compared with our numbers, for different reasons:
+\begin{itemize}
+\item \emph{Machlica et al.~\cite{machlica}.} They measure only how much SIMD gains on one core (2.4--3.6$\times$). We did not measure this gain separately: in Optimization~1 full, SIMD works together with the blocks of rows and with the fusion of the two steps.
+\item \emph{The BYU project~\cite{byu}.} Like our \vbase{}, it uses two \texttt{MPI\_Allreduce} per iteration, but for another statistical model (mixed-effects models, not Gaussian mixtures). We cite it only as a historical reference.
+\item \emph{Yin et al.~\cite{yin} and Srivastava et al.~\cite{srivastava}.} They modify the EM algorithm: they update the parameters more often, or do not wait for all the processes. In this way the number of iterations also changes, and the time per iteration is no longer comparable with ours, which reproduces exactly the iterations of \vseq{}.
+\end{itemize}
 
 \subsection{Limits of the Measurements}
 \begin{itemize}
-\item Each version and layout ran in its own PBS job (all the datasets and repetitions inside it), on nodes chosen by PBS: two versions with the same computation (\vbase{} and Optimization~2) differ by at most 2.6\% on one core. The min--max bars show the variability inside a job, not between jobs.
-\item The CPU frequency (turbo) was not fixed, the network is shared with the other users of the cluster, and the memory configuration of the nodes (2, 4 or 6 populated channels per socket) was not chosen; we checked afterwards that it does not change the times (\repolink{results/tables/node-memory.md}). The check uses only the runs with 2 ranks $\times$ 4 threads per node, the datasets whose runs last at least 1~s (Section~\ref{sec:shown}), and only 8 of the 24 cores of a socket per node: with a full socket the memory bandwidth might matter more.
-\item On 2 and 4 nodes the layouts with one rank per node failed (Open MPI binding), so the splits with one rank per node and several threads are left out on every core count; on one node this changes the best split by at most 8\% (7.6\% for Optimization~2 full on 4 cores). The multi-node runs stop at 4 nodes.
-\item The FLOP and bytes of the roofline are an analytic count, a lower bound of the real work.
+\item \emph{Different jobs.} Every version ran in a different job, on nodes chosen by PBS. The bars of the figures therefore show only the variation inside a job. The variation between different jobs, however, is small: \vbase{} and Optimization~2 do the same computation and, on one core, differ by at most 2.6\%.
+\item \emph{Things we could not control.} The CPU frequency, the network, shared with the other users, and the memory of the nodes. We checked that the memory of the nodes does not change the times (\repolink{results/tables/node-memory.md}), but only with 8 cores out of 24 per socket: with all the cores the memory might matter more.
+\item \emph{Excluded divisions.} The divisions with a single rank per node did not start on several nodes (Section~\ref{sec:method}), so we excluded them everywhere. On one node this costs at most 8\%.
+\item \emph{At most 4 nodes.} We did not measure beyond 32 cores.
+\item \emph{Roofline.} FLOP and bytes are counted on the formulas, so they are a lower bound of the real work.
 \end{itemize}
