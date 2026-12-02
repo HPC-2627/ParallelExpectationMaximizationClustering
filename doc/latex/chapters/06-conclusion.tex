@@ -1,21 +1,40 @@
 % !TEX root = ../Group6-Report.tex
 \section{Conclusion}
-We parallelized the EM algorithm for Gaussian mixtures with a hybrid MPI+OpenMP design, for the diagonal and the full covariance model: \vseq{}, \vbase{} and two optimizations per model, eight programs in total. The design splits the rows among the ranks and the threads, keeps the parameters replicated and reduces only the sums of every iteration, so the communication does not depend on the number of rows. The data dependence analysis of every OpenMP loop shows that all the dependences are removed by privatization, reductions and the end of a loop, except the recurrences that are inherent to EM. In all the 14\,259 runs the parallel versions reach the same iterations and the same log-likelihood as \vseq{} (relative difference below $10^{-8}$).
 
-The measurements on up to 4 nodes (32 cores) of the HPC3 cluster (2 nodes, 16 cores, for the weak scaling), on exclusive nodes and with the fastest split with at least 2 ranks per node for every core count, give four results:
+\subsection{Work Done}
 \begin{itemize}
-\item \emph{The amount of data decides.} The public medical datasets we found are too small: their runs last milliseconds and \vseq{} is enough. On large data, the synthetic files of 0.5--4 million rows and the 11.9 million voxels of \texttt{brainweb}, the parallel versions scale.
-\item \emph{The computation is the bottleneck.} All the versions scale: in the diagonal model the three reach a speedup of 27--29 on 32 cores; in the full model \vbase{} and Optimization~2 reach 24--25 and Optimization~1 about 50 on the synthetic files, because the blocks of rows make every core about 2 times faster than \vbase{}, at every core count (27 on \texttt{brainweb}, where $D=1$ leaves nothing to block). In the diagonal model there is nothing to block, and the versions are within 8\%.
-\item \emph{The communication is not.} Optimization~2 removes most of the cost of the collectives (from 0.6 to 0.08~ms per iteration in the diagonal model, from 6.5 to 0.5~ms in the full one, with 2 ranks $\times$ 4 threads per node), but the collectives are at most 4\% of an iteration: up to 32 cores the time of an iteration is dominated by the local computation, not by the communication.
-\item \emph{The split matters for the threads.} \vbase{} and Optimization~2 are up to 1.9 times slower on one node with 4 threads per rank than with one (up to 4.0 on 4 nodes), and their ranks become imbalanced (up to 19\% median); Optimization~1, without false sharing, changes by at most 8\% between the splits.
+\item \emph{The programs.} The EM algorithm for Gaussian mixtures was parallelized with a hybrid MPI+OpenMP design, for the diagonal and for the full model. For every model there are four versions: \vseq{}, \vbase{} and two optimizations. In total there are eight programs.
+\item \emph{The design.} The rows are split among the ranks and the threads, the parameters are copied on every rank, and at every iteration the ranks exchange only their partial sums. This is why the communication does not depend on the number of rows.
+\item \emph{The dependences.} The data dependence analysis of every OpenMP loop shows that all the dependences are removed by privatization, reductions and the end of the loop. Only the recurrences that are part of EM itself remain.
+\item \emph{Correctness.} Over all the 14\,259 runs, the parallel versions make the same iterations as \vseq{} and reach the same log-likelihood, with a relative difference below $10^{-8}$ (Section~\ref{sec:method}).
 \end{itemize}
 
-\paragraph{Future work}
+\subsection{Results}
+The measurements were made on up to 4 nodes (32 cores) of the HPC3 cluster, and on up to 2 nodes (16 cores) for the weak scaling. The figures use reserved nodes and, for every core count, the fastest division with at least 2 ranks per node. There are four results:
 \begin{itemize}
-\item Combine the two optimizations in one program (the computation of Optimization~1 with the single collective of Optimization~2), now measured separately on purpose.
-\item An automatic choice of the model and of the version. A script would read a dataset before running EM and look at its size ($N$, $D$), at the memory that the full model would need ($K D^2$ values per rank and per thread), and at how the variables are distributed (correlations, skewness). From these it would propose the diagonal or the full model (full only if the variables are correlated and $KD^2$ fits in memory; the proposal confirmed with the BIC on a sample of the rows, as in Figure~\ref{fig:c6}), and the version and layout from the measurements of this report (\vseq{} for the small tables, whose runs last milliseconds, and Optimization~1 on several nodes for the large ones).
-\item Lift the memory limit of the full model for large $D$: today every rank keeps the parameters and every thread a private copy of the sums ($KD^2$ values each), which makes \texttt{gene\_rnaseq} ($D=20\,264$) impossible with the full model. The sums of a rank could be accumulated in one shared buffer by blocks of rows, and the covariance matrices could be split among the ranks.
-\item Distribute the rows according to the measured speed of every rank instead of evenly, so that a slower rank receives fewer rows and the others wait less at the collectives.
-\item Move the blocked computation of the full model to GPUs, where many rows can be processed at the same time (EM on GPUs: Machlica et al.~\cite{machlica}).
-\item Scale to more nodes and use larger real datasets.
+\item \emph{The amount of data decides.} The available public medical datasets are too small: on 32 cores their runs last at most 0.19~s, and \vseq{} is enough. On large data, that is, the synthetic files of 0.5 to 4 million rows and the 11.9 million voxels of \texttt{brainweb}, the parallel versions scale.
+\item \emph{The bottleneck is the computation.} All the versions scale. In the diagonal model, on 32 cores, the three versions reach a speedup of 27--29; here there is nothing to divide into blocks, and the versions stay within 8\% of each other. In the full model \vbase{} and Optimization~2 reach 24--25, Optimization~1 about 50 on the synthetic files: the blocks of rows make every core about 2 times faster than \vbase{}, at every core count. On \texttt{brainweb}, where $D=1$ and the blocks are of little use, Optimization~1 reaches 27.
+\item \emph{The communication is not.} Optimization~2 removes most of the cost of the collectives: with 2 ranks $\times$ 4 threads per node it drops from 0.60~ms to 0.08~ms per iteration in the diagonal model, and from 6.5~ms to 0.50~ms in the full one. The collectives, however, are at most 4\% of an iteration: up to 32 cores the time of an iteration depends on the local computation, not on the communication.
+\item \emph{With threads the division matters.} On one node \vbase{} and Optimization~2 are up to 1.9 times slower with 4 threads per rank than with one, and up to 4.0 times on 4 nodes. With threads, moreover, their ranks become imbalanced: up to 19\% median. Optimization~1, without false sharing, changes by at most 8\% between the divisions.
+\end{itemize}
+
+\subsection{Future Work}
+\begin{itemize}
+\item \emph{Combine the two optimizations.} In this work the two optimizations were kept separate, to measure the effect of each. The next step is a single program that does the fast computation of Optimization~1 and uses a single collective per iteration, like Optimization~2.
+\item \emph{Choose model and version automatically.} A script would read the dataset before running EM, and look at:
+\begin{itemize}
+\item its size ($N$ and $D$);
+\item the memory that the full model would need ($KD^2$ values per rank and per thread);
+\item how the variables are distributed (correlations, skewness).
+\end{itemize}
+From these data it would propose the model: the full one only if the variables are correlated and $KD^2$ fits in memory, with the choice confirmed by the BIC on a sample of the rows, as in Figure~\ref{fig:c6}. It would also propose the version and the layout, based on the measurements of this report: \vseq{} for the small tables, and Optimization~1 on several nodes for the large ones.
+\item \emph{Make the full model possible with many variables.} On \texttt{gene\_rnaseq} ($D=20\,264$, $K=5$) the full model cannot be run, for two reasons:
+\begin{itemize}
+\item \emph{memory}: every rank keeps all the covariance matrices, and every thread has its own copy of the sums, $KD^2$ values each. A single copy takes about 16~GB, while every job requests 8~GB per node;
+\item \emph{time}: a job can last at most 6 hours. The Cholesky factorizations alone cost about $7\cdot10^{12}$ operations per iteration: even at the maximum speed of one core (9.2~GFLOP/s) this is more than 12 minutes per iteration, that is, more than 40 hours for 200 iterations.
+\end{itemize}
+A single copy of the sums per rank, shared by the threads, could be used, and the covariance matrices, and therefore also the factorizations, could be divided among the ranks.
+\item \emph{Divide the rows according to the speed of the ranks.} Instead of giving every rank the same number of rows, a slower rank would receive fewer, and the others would wait less at the collectives.
+\item \emph{Use GPUs.} Move the blocked computation of the full model to GPUs, where many rows can be processed at the same time (EM on GPUs: Machlica et al.~\cite{machlica}).
+\item \emph{More nodes and larger data.} Scale to more nodes and use larger real datasets.
 \end{itemize}

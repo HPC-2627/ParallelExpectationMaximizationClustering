@@ -9,9 +9,9 @@
 - [X] Read II. Parallel Design Methodology
 - [X] Read III. Experimental Setup & Dataset
 - [X] Read IV. Performance Evaluation
-- [ ] Read V. Discussion
-- [ ] Read VI. Conclusion
-- [ ] Read References
+- [X] Read V. Discussion
+- [X] Read VI. Conclusion
+- [X] Read References
 - [ ] Presentation
 
 ### Markdown files
