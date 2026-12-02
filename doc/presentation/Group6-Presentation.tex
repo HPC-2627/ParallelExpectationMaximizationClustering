@@ -49,7 +49,10 @@
 \newcommand{\optone}{\texttt{opt1}}
 \newcommand{\opttwo}{\texttt{opt2}}
 \newcommand{\plot}[2][0.86]{\centering\includegraphics[width=#1\textwidth]{../../results/plots/#2}}
-\newcommand{\perfplot}[1]{\begin{center}\includegraphics[width=0.65\textwidth]{../../results/plots/performance/#1.pdf}\end{center}\vspace{-1.4em}\small}
+\newcommand{\perfplot}[1]{\begin{center}\includegraphics[width=0.65\textwidth,height=0.6\textheight,keepaspectratio]{../../results/plots/performance/#1.pdf}\end{center}\vspace{-1.4em}\small}
+% Figure on the left, text on the right: \sideplot[width of the figure column]{plot}{text}
+\newcommand{\sideplot}[3][0.5]{\begin{columns}[c]\begin{column}{#1\textwidth}\centering\includegraphics[width=\textwidth,height=0.8\textheight,keepaspectratio]{../../results/plots/#2}\end{column}\begin{column}{\dimexpr0.97\textwidth-#1\textwidth\relax}\small #3\end{column}\end{columns}}
+\newcommand{\reflink}[2]{\href{#1}{\textcolor{accentdark}{#2}}}
 \newcommand{\takeaway}[1]{\begin{center}\colorbox{accent!10}{\parbox{0.92\textwidth}{\centering\small #1}}\end{center}}
 
 \title{Parallel Expectation--Maximization Clustering}
@@ -150,36 +153,36 @@ Gabriele Fronzoni\\
     }
   \end{scope}
   % --- left side: small geometric accents
-  \fill[accent] (0.75,7.95) rectangle (0.86,6.35);
   \foreach \k in {0,...,5} \fill[accent,opacity={1-0.15*\k}] ({1.05+0.3*\k},0.22) -- ({1.25+0.3*\k},0.22) -- ({1.15+0.3*\k},0.40) -- cycle;
   % --- text
   \node[anchor=north west,text width=9.2cm,inner sep=0pt] at (1.05,7.95) {%
     {\usebeamercolor[fg]{title}\fontsize{14}{17}\selectfont\bfseries\mbox{Parallel Expectation--Maximization}\\ Clustering\par}
-    \vspace{5pt}
+    \vspace{4pt}
     {\color{accentdark}\small Hybrid MPI + OpenMP EM for Gaussian mixtures,\\ diagonal and full covariance\par}
-    \vspace{7pt}
+    \vspace{6pt}
     {\color{accent}\rule{5cm}{1.2pt}\par}
-    \vspace{7pt}
-    {\color{accent}\small\bfseries GROUP 6\par}\vspace{5pt}
+    \vspace{6pt}
+    {\color{accent}\small\bfseries GROUP 6\par}\vspace{4pt}
     {\small\mbox{%
     \begin{tabular}[t]{@{}l@{}}
-    \textbf{Michael Bernasconi}\\[0pt]
-    {\scriptsize Student ID: 267681}\\[-1pt]
+    \textbf{Michael Bernasconi}\\[1pt]
+    {\scriptsize Student ID: 267681}\\[-2pt]
     {\scriptsize michael.bernasconi@studenti.unitn.it}
     \end{tabular}\hspace{1.4em}%
     \begin{tabular}[t]{@{}l@{}}
-    \textbf{Gabriele Fronzoni}\\[0pt]
-    {\scriptsize Student ID: 267336}\\[-1pt]
+    \textbf{Gabriele Fronzoni}\\[1pt]
+    {\scriptsize Student ID: 267336}\\[-2pt]
     {\scriptsize gabriele.fronzoni@studenti.unitn.it}
     \end{tabular}}\par}
-    \vspace{7pt}
-    {\scriptsize High Performance Computing\\
-    Department of Information Engineering and Computer Science\\
-    University of Trento\\[4pt]
-    {\scriptsize\begin{tabular}{@{}l@{\hspace{0.8em}}l@{}}
+    \vspace{8pt}
+    {\scriptsize\renewcommand{\arraystretch}{1.1}%
+    \begin{tabular}{@{}l@{\hspace{0.8em}}l@{}}
     \textbf{GitHub} & \color{accentdark}\href{https://github.com/HPC-2627/ParallelExpectationMaximizationClustering}{\texttt{HPC-2627/ParallelExpectationMaximizationClustering}}\\
     \textbf{Report} & \color{accentdark}\href{https://github.com/HPC-2627/ParallelExpectationMaximizationClustering/blob/main/doc/latex/Group6-Report.pdf}{\texttt{doc/latex/Group6-Report.pdf}}
-    \end{tabular}\par}}
+    \end{tabular}\par}
+    \vspace{8pt}
+    {\scriptsize\color{black!65}High Performance Computing\\[-1pt]
+    DISI, University of Trento\par}
   };
 \end{scope}
 \end{tikzpicture}
@@ -245,12 +248,12 @@ Stop when $|\mathcal{L}-\mathcal{L}_{\mathrm{prev}}|\le\varepsilon|\mathcal{L}|$
 
 \begin{frame}{EM at work}
 \centering
-\includegraphics[width=0.9\textwidth]{../img/em-steps.pdf}
+\includegraphics[width=0.88\textwidth]{../img/em-steps.pdf}
 
-\small Diagonal model on \texttt{synth\_clean} ($D=10$, $K=4$), 2D projection. Colours = responsibilities, crosses = means with their path, ellipses = $2\sigma$ contours.
+\small Diagonal model on \texttt{synth\_clean} ($D=10$, $K=4$), first 300 rows, seed 12, 2D projection. Colours = responsibilities $r_{ik}$, crosses = means with their path, ellipses = $2\sigma$ contours.
 
 \medskip
-An interactive step-by-step web page (\texttt{src/visual-sequential/}) runs the same EM and checks $\mathcal{L}$ of every iteration against the C binary.
+An interactive step-by-step web page (\texttt{doc/exec-visual.md}) runs the same EM as \vseq{} and checks $\mathcal{L}$ of every iteration against the binary.
 \end{frame}
 
 \begin{frame}{Diagonal vs full model}
@@ -261,17 +264,18 @@ An interactive step-by-step web page (\texttt{src/visual-sequential/}) runs the 
 \midrule
 Parameters per cluster & $\mu_k,\sigma_k^2$ \; ($2D$) & $\mu_k,\Sigma_k$ \; ($D+D(D+1)/2$) \\
 Log-density & $-\tfrac12\sum_d[\ln 2\pi\sigma_{kd}^2+(x_d-\mu_{kd})^2/\sigma_{kd}^2]$ & $-\tfrac12[D\ln2\pi+\ln\det\Sigma_k+\|L_k^{-1}(x-\mu_k)\|^2]$ \\
-Cost per iteration & $O(NKD)$ & $O(NKD^2)$ (+ $O(KD^3)$ Cholesky) \\
-Bottleneck & memory & computation (large $D$) \\
+Covariance update & $\sigma^2_{kd}=\tfrac1{N_k}\sum_i r_{ik}x_{id}^2-\mu_{kd}^2$ & $\Sigma_k=\tfrac1{N_k}\sum_i r_{ik}x_ix_i^\top-\mu_k\mu_k^\top$ \\
+Safeguard & $\sigma^2_{kd}\ge\delta$ & $\delta$ on the diagonal of $\Sigma_k$ \\
+FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
 \bottomrule
 \end{tabular}}
 
 \bigskip
 \textbf{Full model: never invert $\Sigma_k$}
 \begin{itemize}
-\item Once per cluster and iteration: Cholesky $\Sigma_k=L_kL_k^\top$ ($D^3/6$).
-\item Per point: forward substitution $L_k z=x_i-\mu_k$ ($D^2/2$), Mahalanobis $=\|z\|^2$, $\ln\det\Sigma_k=2\sum_d\ln L_{k,dd}$.
-\item If a pivot is $\le 0$: jitter $\delta$ on the diagonal, $\times10$ until it succeeds (as \texttt{reg\_covar} in scikit-learn).
+\item Once per cluster and iteration: Cholesky $\Sigma_k=L_kL_k^\top$ ($D^3/3$ FLOPs).
+\item Per point: forward substitution $L_k z=x_i-\mu_k$ ($\approx D^2$ FLOPs), Mahalanobis $=\|z\|^2$, $\ln\det\Sigma_k=2\sum_d\ln L_{k,dd}$.
+\item If a pivot is $\le 0$: jitter $\delta$ on the diagonal, $\times10$ until it succeeds (as \texttt{reg\_covar} in scikit-learn); above $10^6$ the program stops.
 \end{itemize}
 \end{frame}
 
@@ -306,7 +310,7 @@ Bottleneck & memory & computation (large $D$) \\
 \item[Partitioning] task = one row of $X$ (E-step independent per row, M-step = sum over rows).
 \item[Communication] only $\mathcal{L}$ and the M-step sums are global $\Rightarrow$ a \textbf{reduction} is enough.
 \item[Agglomeration] $N$ rows in $P$ contiguous blocks, one per MPI rank; inside a rank one chunk per thread (\texttt{schedule(static)}: every row costs the same). Each rank \textbf{reads only its own block} from the file: no scatter.
-\item[Mapping] parameters \textbf{replicated}; every rank recomputes them from the reduced sums $\Rightarrow$ \textbf{no broadcast}.
+\item[Mapping] parameters \textbf{replicated}; every rank recomputes them from the reduced sums $\Rightarrow$ \textbf{no broadcast}. Full model: every rank factorizes the $K$ matrices $\Sigma_k$ (small if $n_p\gg D$).
 \end{description}
 \end{column}
 \begin{column}{0.43\textwidth}
@@ -343,7 +347,7 @@ Bottleneck & memory & computation (large $D$) \\
 \end{enumerate}
 MPI called only outside parallel regions: \texttt{MPI\_THREAD\_FUNNELED}.
 
-\alert{Weak points}: two passes over the data, two synchronization points, per-thread buffers that can share a cache line (\texttt{malloc} aligns to 16 B) $\Rightarrow$ \textbf{false sharing}; full model: $K$ Cholesky by the master thread only.
+\alert{Weak points}: two passes over the data, two synchronization points, per-thread buffers that can share a cache line (\texttt{malloc} does not align the array to a 64-byte line) $\Rightarrow$ \textbf{false sharing}; full model: $K$ Cholesky by the master thread only.
 \end{frame}
 
 \begin{frame}{Optimization 1 --- computation}
@@ -362,11 +366,11 @@ MPI called only outside parallel regions: \texttt{MPI\_THREAD\_FUNNELED}.
 \footnotesize
 \textbf{Full model only: blocks of $B=64$ rows}
 \begin{itemize}
-\item Row by row: forward substitution is a chain of dependent subtractions (no SIMD), $L_k$ re-read for each row, sums ($KD^2$) read/written per row.
-\item Block transposed in a per-thread buffer ($D\times B$): forward substitution on \textbf{8 rows together} (8 independent chains in SIMD registers), each $L_{k,ab}$ loaded once for 8 rows.
+\item Row by row: forward substitution is a chain of dependent subtractions (no SIMD), $L_k$ re-read for each row, sums of $\Sigma_k$ read/written per row.
+\item Block transposed in a per-thread buffer ($D\times B$): forward substitution on \textbf{8 rows together} (8 independent chains, one per SIMD lane), each value of $L_k$ serves 8 rows.
 \item Sums accumulated in registers over $B$ rows, \textbf{one write per block}.
-\item BLAS level 2 (TRSV, SYR) $\to$ level 3 (TRSM, SYRK), by hand, inspired by Kwedlo 2023.
-\item $B=64$: buffers $\approx(2D+2K)B$ doubles $\approx57$ KB, fit in L2 (1 MB).
+\item Inspired by Kwedlo, but $\Sigma_k$ itself is factorized and blocks are sized for L1/L2, not L3.
+\item $B=64$: compromise between reuse and L2 size, multiple of 8; no sweep over $B$ on the cluster.
 \end{itemize}
 \end{column}
 \end{columns}
@@ -375,15 +379,16 @@ MPI called only outside parallel regions: \texttt{MPI\_THREAD\_FUNNELED}.
 \begin{frame}{Optimization 2 --- communication}
 \footnotesize
 \begin{itemize}
-\item \textbf{One collective per iteration}: local $\ell$ written in an extra slot, $[N_k\,|\,S\,|\,Q\,|\,\ell]$, one \texttt{MPI\_Allreduce} (message aggregation).
+\item \textbf{One collective per iteration}: local $\ell$ written in an extra slot, $[N_k\,|\,S\,|\,Q\,|\,\ell]$, one \texttt{MPI\_Allreduce}.
 \item M-step loop moved \emph{before} the convergence test; on the converged iteration the sums are discarded (one extra M-step loop per run). Computation identical to \vbase{} line by line.
-\item \textbf{Full model}: only the lower triangle of every $Q_k$ is sent: $K D(D+1)/2$ instead of $KD^2$ (e.g.\ $K=6$, $D=50$: 120 KB $\to$ 61 KB).
+\item \textbf{Full model}: only the lower triangle of every $Q_k$ is sent: $K D(D+1)/2$ instead of $KD^2$ (e.g.\ $K=6$, $D=50$: 120 KB $\to$ 61 KB). Pack/unpack cost $O(KD^2)$, counted in $t_{\mathrm{comm}}$.
 \end{itemize}
 \textbf{Why it should help --- cost model of Thakur et al.}
 \begin{itemize}
-\item Short message, recursive doubling: $\lg P\,(\alpha+n\beta+n\gamma)$. The removed call carries 1 double $\Rightarrow$ pure latency $\approx \lg P\,\alpha$ saved.
-\item Long message, Rabenseifner: $2\lg P\,\alpha+2n\beta+n\gamma$ $\Rightarrow$ halving $n$ halves the bandwidth terms.
-\item One synchronization point instead of two: fast ranks wait once per iteration.
+\item Short message: $\lg P\,(\alpha+n\beta+n\gamma)$. The removed call carries 1 double $\Rightarrow$ about one latency $\lg P\,\alpha$ saved per iteration.
+\item Large message (full model): the transfer time grows with the size $\Rightarrow$ halving the message roughly halves this part.
+\item One synchronization point instead of two: the ranks wait for the slowest once per iteration.
+\item Model derived for MPICH, here Open MPI 4.1.5: it gives the trend, not the exact times.
 \end{itemize}
 \takeaway{Expected gain only where communication matters: several nodes, short iterations.}
 \end{frame}
@@ -421,13 +426,14 @@ For every OpenMP loop of the six parallel programs: \textbf{detection, classific
 \begin{columns}[T]
 \begin{column}{0.47\textwidth}
 \footnotesize
-\textbf{HPC3 cluster} (PBS Pro, \texttt{shortCPUQ}), only \texttt{cpu\_type=Xeon6252N}
+\textbf{HPC3 cluster} (PBS, \texttt{shortCPUQ}), only \texttt{cpu\_type=Xeon6252N}
 \begin{itemize}
 \item 4 $\times$ Xeon Gold 6252N (Cascade Lake), 96 cores/node, 4 NUMA nodes, AVX-512
 \item L1d 32 KB, L2 1 MB per core, L3 35.75 MB/socket
 \item Ethernet 10 Gb/s between nodes
-\item GCC 12.3 \texttt{-O3 -fopenmp}, Open MPI 4.1.5 + UCX over TCP
+\item GCC 12.3 \texttt{-O3 -fopenmp} (no \texttt{-march}), Open MPI 4.1.5 + UCX over TCP
 \item Binding: \texttt{--map-by slot:PE=$T$ --bind-to core}, \texttt{OMP\_PROC\_BIND=close}
+\item Every job checks the CPU model of all its nodes before writing results.
 \end{itemize}
 \end{column}
 \begin{column}{0.51\textwidth}
@@ -436,8 +442,8 @@ For every OpenMP loop of the six parallel programs: \textbf{detection, classific
 \item Metric: \textbf{time per iteration} $t_{\mathrm{it}}=(t_E+t_M+t_{\mathrm{comm}})/\text{iter}$ (max over ranks).
 \item 3 repetitions, median, min--max bars; 3 warm-up iterations discarded.
 \item \textbf{Exclusive nodes only}: \texttt{pack:excl} 1--8 cores, \texttt{scatter:excl} 16, 32 cores (2, 4 nodes).
-\item \textbf{Fastest split} with $\ge 2$ ranks per node at every core count (1 rank/node failed: Open MPI binding on remote nodes).
-\item Same seed (42), $K$, $\varepsilon$, $T_{\max}$ for every version.
+\item \textbf{Fastest split} with $\ge 2$ ranks per node at every core count (1 rank/node failed: Open MPI binding on several nodes).
+\item Same seed (42), $K$ = true classes, $\varepsilon$, $T_{\max}$, $R=1$ for every version.
 \item Every run appends one log entry; all plots regenerated from the logs.
 \end{itemize}
 \end{column}
@@ -451,7 +457,7 @@ For every OpenMP loop of the six parallel programs: \textbf{detection, classific
 \textbf{10 real datasets} (UCI, OpenML, BrainWeb), mostly medical: from 270 rows to 11.9 M voxels, $D$ from 1 to 20\,264. Z-score, numeric columns only.
 
 \medskip
-\alert{Problem}: 9 of 10 have $\le$ 254\,000 rows $\Rightarrow$ runs of 0.1 ms -- 0.1 s, mostly noise (median spread 8\% below 10 ms).
+\alert{Problem}: 9 of 10 have $\le$ 254\,000 rows $\Rightarrow$ on 32 cores runs of 0.7 ms -- 0.19 s, mostly noise (median spread 8.2\% below 10 ms).
 
 \medskip
 Only \texttt{brainweb} (MRI, $N=11.9$ M, $D=1$, $K=12$) is large enough.
@@ -466,65 +472,151 @@ Only \texttt{brainweb} (MRI, $N=11.9$ M, $D=1$, $K=12$) is large enough.
 \midrule
 $K$ / $D$ & 4 / 10 & 5 / 20 & 6 / 50 \\
 Cov. & diag. & correlated & diag. \\
-Tests & correct. & mismatch & rare cl., outliers \\
+Tests & correct. & limits of diag. & stability \\
 \bottomrule
 \end{tabular}
 
 \smallskip
-Weak scaling: $N=250\,000\cdot C$, $C\in\{1,2,4,8,16\}$ cores ($C=P\cdot T$); the suffix \texttt{\_p}$C$ of the file is the number of cores. Strong: \texttt{\_p08} (2 M) and \texttt{\_p16} (4 M) on 1--32 cores. Sweeps over $K$ and $D$.
+Weak scaling: $N=250\,000\cdot C$, $C\in\{1,2,4,8,16\}$ cores ($C=P\cdot T$); the suffix \texttt{\_p}$C$ of the file is the number of cores. Strong: \texttt{\_p08} (2 M) and \texttt{\_p16} (4 M) on 1--32 cores. Sweeps over $K$ and $D$ ($N=250\,000$).
 \end{column}
 \end{columns}
 \takeaway{Rule: a dataset is shown only if \emph{every} run lasts $\geq 1$ s (spread of a few \%). All 14\,259 runs are kept in the logs.}
 \end{frame}
 
-\begin{frame}{Validation of the clustering}
-\begin{columns}[c]
-\begin{column}{0.55\textwidth}
-\plot[1]{cluster/C2-choose-k.pdf}
-\end{column}
-\begin{column}{0.43\textwidth}
-\small
+\begin{frame}{Validation: convergence}
+\sideplot[0.55]{cluster/C1-convergence.pdf}{%
+\textbf{\vseq{}}, both models (the parallel versions give the same result).
 \begin{itemize}
-\item BIC/AIC minimum at the true $K=4$ on \texttt{synth\_clean}, both models.
-\item ARI 0.91 on \texttt{synth\_clean}; on correlated \texttt{synth\_overlap} \textbf{full 0.85 vs diagonal 0.07}.
-\item Real data: ARI $\le 0.14$ (labels are clinical outcomes, not Gaussian groups).
-\item Iterations vary a lot (20 diag vs 56 full on \texttt{synth\_clean}, 200 on \texttt{brainweb}) $\Rightarrow$ metric = time \emph{per iteration}.
+\item $\mathcal{L}/N$ grows at every iteration, then flattens, in both models.
+\item Iterations change a lot: 20 (diagonal) vs 56 (full) on \texttt{synth\_clean\_p01}; \texttt{brainweb} stops at $T_{\max}=200$.
+\item The total time depends on the iterations $\Rightarrow$ metric = time \emph{per iteration} $t_{\mathrm{it}}$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}{Validation: choice of $K$}
+\sideplot[0.52]{cluster/C2-choose-k.pdf}{%
+\begin{itemize}
+\item BIC $=-2\mathcal{L}+q\ln N$, AIC $=-2\mathcal{L}+2q$: lower is better.
+\item \texttt{synth\_clean\_p01}: minimum at the true $K=4$, both models and criteria.
+\item \texttt{synth\_overlap\_p01}: minimum at $K=10$ (skewed, clipped, correlated variables: not a pure GMM).
+\item Real data: minimum often at the largest $K$ tried $\Rightarrow$ in the measurements $K$ = number of true classes.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}{Validation: clusters found (PCA projection)}
+\sideplot[0.42]{cluster/C3-pca.pdf}{%
+True classes vs clusters of the two models, at most 5\,000 points on the PCA plane; ARI = 1 if clusters = classes, $\approx0$ if random.
+\begin{itemize}
+\item \texttt{synth\_clean\_p01}: ARI 0.91, both models.
+\item \texttt{synth\_overlap\_p01} (correlated): \textbf{full 0.85 vs diagonal 0.07}.
+\item Real data: 0.14 on \texttt{cardiotocography}, 0.10 / 0.08 on \texttt{heart\_failure}; at most 0.17 on the others, except \texttt{gene\_rnaseq} (0.61, diagonal only). The labels are diagnoses or outcomes, not Gaussian groups.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}{Validation: centroids}
+\begin{columns}[c]
+\begin{column}{0.38\textwidth}
+\centering\small\textbf{Diagonal}\\
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{../../results/plots/cluster/C4-centroids-diagonal.pdf}
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering\small\textbf{Full}\\
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{../../results/plots/cluster/C4-centroids-full.pdf}
+\end{column}
+\begin{column}{0.22\textwidth}
+\scriptsize
+Standardized mean of every variable (rows) in every cluster (columns).
+\begin{itemize}
+\item \texttt{cardiotocography}: large clusters near the mean, small ones (1--6\%) far from it.
+\item \texttt{synth\_overlap\_p01}: full model, means close (overlap, $\delta=2.5$); diagonal, two small clusters (7\%) far from the mean.
 \end{itemize}
 \end{column}
 \end{columns}
 \end{frame}
 
+\begin{frame}{Validation: cluster sizes}
+\sideplot[0.55]{cluster/C5-sizes.pdf}{%
+Share of the points per true class (gray), diagonal cluster (blue), full cluster (orange).
+\begin{itemize}
+\item Synthetic: sizes follow the ARI. On \texttt{synth\_overlap\_p01} the diagonal model puts 43\% of the points on a class of 20\%.
+\item \texttt{heart\_failure}: classes 68 / 32\%, clusters about 77 / 23\% in both models.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}{Validation: diagonal or full?}
+\sideplot[0.58]{cluster/C6-bic-full-vs-diagonal.pdf}{%
+BIC(full) $-$ BIC(diagonal) at the true $K$: below zero the full model wins.
+\begin{itemize}
+\item \textbf{Full wins} on \texttt{eeg\_eye\_state}, \texttt{diabetes130}, \texttt{parkinson}, \texttt{cardiotocography}.
+\item \textbf{Diagonal enough} on the two smallest datasets ($<300$ points).
+\item Excluded: \texttt{cardiovascular}, \texttt{cdc\_diabetes} (worse local optimum, $\dagger$); \texttt{brainweb} ($D=1$, same model, $\ddagger$).
+\end{itemize}}
+\end{frame}
+
 % =====================================================================
 \section{Results}
+
+\begin{frame}{Cost as $K$ and $D$ grow --- diagonal model}
+\perfplot{P1-sweep-diagonal}
+\begin{itemize}
+\item $N=250\,000$, 1 rank $\times$ 8 threads; short runs (34 of 44 below 1 s) $\Rightarrow$ read as a trend.
+\item $K$: from $K=8$ up, $\times2$ in $K$ gives $\times$1.9--2.0 in time. $D$: $\times10$ gives only $\times3$ (\vseq{}): part of the work (exp, log) does not depend on $D$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Cost as $K$ and $D$ grow --- full model}
+\perfplot{P1-sweep-full}
+\begin{itemize}
+\item $K$: from $K=4$ up, $\times2$ in $K$ gives $\times$1.9--2.0. $D$ from 5 to 50: $\times19$ (\vseq{}), between $D$ and $D^2$.
+\item For large $D$ the growth approaches $D^2$: from $D=35$ to $50$ the time doubles (2.04).
+\end{itemize}
+\end{frame}
 
 \begin{frame}{Strong scaling --- diagonal model}
 \perfplot{P4-strong-diagonal}
 \begin{itemize}
 \item The three parallel versions have almost the same time per iteration (32 cores: 0.107--0.115 s on \texttt{brainweb}, 17.3--17.6 ms on \texttt{synth\_overlap\_p08}).
-\item Doubling the cores halves the time, also from 1 to 2 and 4 nodes.
+\item Every doubling of the cores divides the time by 1.8--2.05, also from 1 to 2 and 4 nodes.
 \end{itemize}
 \end{frame}
 
 \begin{frame}{Strong scaling --- full model}
 \perfplot{P4-strong-full}
 \begin{itemize}
-\item \optone{} $\approx$\textbf{2$\times$ faster} than \vbase{} at \emph{every} core count, already on 1 core (19.4 s vs 33.6 s of \vseq{} on \texttt{synth\_rare\_p16}).
-\item \vbase{} and \opttwo{} share the computation $\Rightarrow$ same curve. On \texttt{brainweb} ($D=1$) nothing to block: \optone{} only 8--13\% faster.
+\item \optone{} $\approx$\textbf{2$\times$ faster} than \vbase{} at \emph{every} core count (1.95--2.00); on 1 core 1.73$\times$ faster than \vseq{} (19.4 s vs 33.6 s on \texttt{synth\_rare\_p16}).
+\item \vbase{} and \opttwo{} on the same curve (within 3\%). On \texttt{brainweb} ($D=1$) \optone{} only 8--13\% faster.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Roofline --- diagonal model (one node, 8 cores)}
+\perfplot{P10-roofline-diagonal}
+\begin{itemize}
+\item Roofs: AVX-512 589, \emph{our SSE2 binaries} 74 GFLOP/s, STREAM 97 GB/s, knee at 6 FLOP/B (FLOP/bytes counted on the formulas, lower bound).
+\item Synthetic: all versions $\approx$23 GFLOP/s, $\approx$13\% of the bandwidth; the fusion of \optone{} raises the intensity 1.9 $\to$ 4.6 FLOP/B, not the speed.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Roofline --- full model (one node, 8 cores)}
+\perfplot{P10-roofline-full}
+\begin{itemize}
+\item \texttt{synth\_rare}: \vbase{}/\opttwo{} $\approx$25 GFLOP/s, \optone{} 48--49 GFLOP/s: \textbf{2$\times$ more useful work per second}; all right of the knee (36--78 FLOP/B), compute-bound.
+\item \optone{} reaches 65--66\% of the SSE2 peak, only 8\% of the AVX-512 peak. \texttt{brainweb}: 5.6--5.9 GFLOP/s.
 \end{itemize}
 \end{frame}
 
 \begin{frame}{Speedup over \vseq{} --- diagonal model}
 \perfplot{P2-speedup-diagonal}
 \begin{itemize}
-\item Ideal line up to 8 cores (6.8--7.7$\times$), keeps scaling across nodes: \textbf{27--29$\times$ on 32 cores}, efficiency 0.83--0.92, for all three versions.
+\item On 8 cores 6.8--7.7$\times$; keeps scaling across nodes: \textbf{26.6--29.2$\times$ on 32 cores}, efficiency 0.83--0.91, for all three versions.
+\item \texttt{brainweb}: on 1 core the parallel versions are already 1.09--1.12$\times$ faster than \vseq{}.
 \end{itemize}
 \end{frame}
 
 \begin{frame}{Speedup over \vseq{} --- full model}
 \perfplot{P2-speedup-full}
 \begin{itemize}
-\item \vbase{}, \opttwo{}: \textbf{24--25.5$\times$} (eff.\ 0.75--0.80); on 1 core 0.85--0.88 (cost of the parallel structure, no gain).
-\item \optone{}: \textbf{$\approx$50$\times$} on the synthetic files (49.1--52.5, eff.\ 1.54--1.64). Not superlinear scaling: a $\approx$2$\times$ faster kernel $\times$ near-ideal scaling. On \texttt{brainweb} ($D=1$, nothing to block): 27.3$\times$.
+\item \vbase{}, \opttwo{}: \textbf{24.1--25.2$\times$} (eff.\ 0.75--0.79); on 1 core 0.85--0.87 (extra time in the M-step).
+\item \optone{}: \textbf{$\approx$50$\times$} on \texttt{synth\_rare} (49.1--50.0, eff.\ $\approx$1.55). Not superlinear: 1.73$\times$ faster on 1 core $\times$ $\approx$29$\times$ from 1 to 32 cores. \texttt{brainweb} ($D=1$): 27.3$\times$.
 \end{itemize}
 \end{frame}
 
@@ -541,74 +633,55 @@ Weak scaling: $N=250\,000\cdot C$, $C\in\{1,2,4,8,16\}$ cores ($C=P\cdot T$); th
 \end{columns}
 \begin{itemize}
 \item Efficiency = speedup / cores, against \vseq{} of the same model and dataset.
-\item No drop from 8 to 16 cores (1 $\to$ 2 nodes): up to 4 nodes the network does not slow down the scaling.
+\item Going from 8 to 16 cores (1 $\to$ 2 nodes) costs as much as the other doublings: up to 4 nodes the network does not slow down the scaling.
 \end{itemize}
 \end{frame}
 
-\begin{frame}{Weak scaling}
-\begin{columns}[c]
-\begin{column}{0.34\textwidth}
-\centering\small\textbf{Diagonal}\\
-\includegraphics[width=\textwidth]{../../results/plots/performance/P5-weak-diagonal.pdf}
-\end{column}
-\begin{column}{0.34\textwidth}
-\centering\small\textbf{Full}\\
-\includegraphics[width=\textwidth]{../../results/plots/performance/P5-weak-full.pdf}
-\end{column}
-\begin{column}{0.30\textwidth}
-\small
-\texttt{synth\_overlap\_p$C$} on $C$ cores: constant data per core ($250\,000$ rows). Efficiency = own time on 1 core / time on $C$ cores.
+\begin{frame}{Speedup and number of rows --- diagonal model}
+\perfplot{P12-size-diagonal}
 \begin{itemize}
-\item diagonal: 0.87--0.99 on one node, 0.87--0.88 on 2 nodes;
-\item full: 0.90--0.99, 0.90--0.92 on 2 nodes;
-\item same for the three versions.
+\item All datasets (also the short ones) $\Rightarrow$ a trend. $<300$ rows: one node is better (0.14--0.38 on 32 cores); $\ge10^6$ rows: 25.4--28.9 on 32 cores.
+\item \texttt{gene\_rnaseq}: 801 rows but $D=20\,264$ $\Rightarrow$ 14.4 on 32 cores. What matters is the work per iteration.
 \end{itemize}
-\end{column}
-\end{columns}
+\end{frame}
+
+\begin{frame}{Speedup and number of rows --- full model}
+\perfplot{P12-size-full}
+\begin{itemize}
+\item $<300$ rows: 0.44--1.04 on 32 cores; $10^5$--$5\cdot10^5$: 20--25; $\ge10^6$: 24.1--26.5 (\vbase{}, \opttwo{}).
+\item \optone{}: higher from a few thousand rows up, because it is faster already on 1 core: up to 62.1 on 32 cores.
+\end{itemize}
 \end{frame}
 
 \begin{frame}{Gain of the optimizations --- diagonal model}
 \perfplot{P9-opt-gain-diagonal}
 \begin{itemize}
-\item Time over \vbase{} on 32 cores: \optone{} 0.97--0.99 (0.92--1.00 on one node, at most 8\%), \opttwo{} 0.97--1.05 $\Rightarrow$ within job-to-job variation.
+\item Time over \vbase{} on 32 cores, long datasets. \optone{} 0.97--0.99 (at most 3\% faster): reads the data once, but the speed of the computation is the same.
+\item \opttwo{} 0.97--1.05: it reduces only the communication, a small part of the time.
 \end{itemize}
 \end{frame}
 
 \begin{frame}{Gain of the optimizations --- full model}
 \perfplot{P9-opt-gain-full}
 \begin{itemize}
-\item \optone{}: \textcolor{good}{\textbf{0.48--0.51}} (1.95--2.07$\times$), same ratio on 1 and 8 cores: the gain is in every row, parallelization keeps it. In line with Kwedlo 2023 (1.75--2.75$\times$). 0.88 on \texttt{brainweb}.
-\item \opttwo{}: 0.98--1.02.
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Roofline --- diagonal model (one node, 8 cores)}
-\perfplot{P10-roofline-diagonal}
-\begin{itemize}
-\item Roofs: AVX-512 589, \emph{our SSE2 binaries} 74 GFLOP/s, STREAM 97 GB/s (analytic FLOP/bytes, lower bound).
-\item All versions $\approx$23 GFLOP/s: the fusion of \optone{} raises the intensity 1.9 $\to$ 4.6 FLOP/B, not the speed.
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Roofline --- full model (one node, 8 cores)}
-\perfplot{P10-roofline-full}
-\begin{itemize}
-\item \vbase{}/\opttwo{} 20--25 GFLOP/s, \optone{} 42--49 GFLOP/s: \textbf{2.0$\times$ more useful work per second} on the same node, 58--67\% of the SSE2 roof.
+\item \optone{}: \textcolor{good}{\textbf{0.48--0.51}} on the synthetic files (1.95--2.07$\times$), from the blocks of rows, at every core count. 0.88 on \texttt{brainweb} ($D=1$).
+\item \opttwo{}: 0.98--1.02, as in the diagonal model.
 \end{itemize}
 \end{frame}
 
 \begin{frame}{Where the time goes --- diagonal model}
 \perfplot{P8-breakdown-diagonal}
 \begin{itemize}
-\item $t_{\mathrm{comm}}$ $\le$ 9\% on one node, $\le$ 11\% on 32 cores --- and it \emph{includes the wait} for the slowest rank.
-\item Reading the dataset: $\le$ 2\% on one node, up to 6\% on 32 cores.
+\item $t_{\mathrm{comm}}$ (\emph{includes the wait} for the slowest rank): $\le$ 8\% on one node, $\le$ 11\% on 32 cores (\texttt{brainweb}); 3.5--6.5\% on the synthetic files on 32 cores.
+\item M-step $\approx$ a quarter of the run on the synthetic files. Reading the dataset $\le$ 1\%.
 \end{itemize}
 \end{frame}
 
 \begin{frame}{Where the time goes --- full model}
 \perfplot{P8-breakdown-full}
 \begin{itemize}
-\item \vbase{} on \texttt{synth\_rare}: M-step is 40--41\% (the $\Sigma_k$ sums cost as much as the distances). \optone{}: one fused pass, almost all ``E-step''.
+\item $t_{\mathrm{comm}}$ $<$ 2\% on \texttt{synth\_rare}: the part to reduce is the computation.
+\item \vbase{}, \opttwo{}: M-step $\approx$40\% (31--32\% in \vseq{}); on 1 core 1162 and 1168 s vs 1009 s on \texttt{synth\_rare\_p16}. \optone{}: one fused pass, almost all ``E-step''.
 \end{itemize}
 \end{frame}
 
@@ -632,26 +705,84 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 \raggedright
 \begin{itemize}
 \item \opttwo{} does what it was designed for, \textbf{but} the collectives are \textbf{at most 4\%} of an iteration.
-\item \optone{} full sends the same two messages as \vbase{} yet costs almost as little as \opttwo{}: most of the cost of \vbase{} is the \emph{second synchronization point}, not the bytes.
+\item With more threads per rank the \textbf{wait} dominates: up to $\approx$110 ms per iteration (\vbase{}, \opttwo{}), against $<$7 ms for the collectives.
 \end{itemize}
 \end{frame}
 
-\begin{frame}{Rank/thread split and load imbalance}
-\begin{columns}[c]
-\begin{column}{0.55\textwidth}
-\centering\small\textbf{Imbalance between ranks, \opttwo{} diagonal}\\
-\includegraphics[width=\textwidth]{../../results/plots/performance/P11-imbalance-diagonal.pdf}
-\end{column}
-\begin{column}{0.44\textwidth}
-\small
+\begin{frame}{Load imbalance --- diagonal model}
+\perfplot{P11-imbalance-diagonal}
 \begin{itemize}
-\item \vbase{}, \opttwo{}: fastest with \textbf{1 thread per rank}; with 2 r $\times$ 4 t up to \textbf{1.9$\times$ slower} on one node (4.0$\times$ on 4 nodes), ranks imbalanced (6--19\% median), others wait 8--111 ms/iteration.
-\item Cause: \textbf{false sharing} of per-thread buffers + (full) Cholesky on the master thread only.
-\item \optone{} removed both: \textbf{within 8\%} across splits, balanced within 2.5\%.
-\item Not the hardware: ranks on 4- and 6-channel nodes within 1\% of each other.
+\item \opttwo{} on \texttt{synth\_overlap\_p16}; number = how much longer the slowest rank computes than the average.
+\item 1 thread per rank: $\le$ 1.3\%. 2 or 4 threads per rank: 6--26\%, and the average also grows (1 node: 18.3 s with 8$\times$1, 27.1 s with 2$\times$4).
 \end{itemize}
-\end{column}
-\end{columns}
+\end{frame}
+
+\begin{frame}{Load imbalance --- full model}
+\perfplot{P11-imbalance-full}
+\begin{itemize}
+\item \opttwo{} on \texttt{synth\_rare\_p16}. 1 thread per rank: $\le$ 0.2\%.
+\item 2 or 4 threads per rank: 1.6--2.4\% on one node, 5.8--8.9\% on 2 and 4 nodes; average on 1 node 159 s (8$\times$1) to 204 s (2$\times$4).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Ranks $\times$ threads on one node --- diagonal model}
+\sideplot[0.48]{performance/P7-ranks-threads-diagonal.pdf}{%
+\opttwo{} on \texttt{synth\_overlap\_p16}, 8 cores, \texttt{pack:excl}; red border = fastest.
+\begin{itemize}
+\item Best: 8 ranks $\times$ 1 thread, 0.131 s per iteration (145 iterations $\approx$ 19 s).
+\item The other splits: 0.176--0.225 s, 35--72\% slower (false sharing of \opttwo{} with threads).
+\item 1 $\times$ 8 is second, but excluded everywhere: with 1 rank per node the runs did not start on several nodes (Open MPI binding).
+\end{itemize}}
+\end{frame}
+
+\begin{frame}{Ranks $\times$ threads on one node --- full model}
+\sideplot[0.48]{performance/P7-ranks-threads-full.pdf}{%
+\opttwo{} on \texttt{synth\_rare\_p16}, 8 cores, \texttt{pack:excl}.
+\begin{itemize}
+\item Best: 8 ranks $\times$ 1 thread, 5.32 s per iteration.
+\item The other splits: 5.88--7.19 s, 10.5--35\% slower: a smaller difference than in the diagonal model (up to 72\%).
+\item 1 $\times$ 8 is again second (5.88 s), excluded for the same reason.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}{The four PBS placements --- diagonal model}
+\sideplot[0.48]{performance/P6-placement-diagonal.pdf}{%
+\opttwo{} on \texttt{synth\_overlap\_p16}, 2 ranks $\times$ 4 threads per node. \texttt{pack}: all cores on one node (96 cores); \texttt{scatter}: really 2 or 4 nodes; hatched = reserved (\texttt{excl}).
+\begin{itemize}
+\item Shared \texttt{scatter}: slowest, $\approx$0.21 s per iteration (1.7--3.7$\times$ the others), up to 46\% spread on 4 nodes.
+\item Reserved \texttt{scatter}: fastest on 2 and 4 nodes (0.111 and 0.056 s).
+\item One node: the two bars differ by $\approx$8\%, within the 11\% spread.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}{The four PBS placements --- full model}
+\sideplot[0.48]{performance/P6-placement-full.pdf}{%
+\opttwo{} on \texttt{synth\_rare\_p16}, same placements.
+\begin{itemize}
+\item Shared \texttt{scatter}: 9.0 s per iteration on 2 nodes, 2.4--2.8$\times$ the others. 4 nodes: reserved \texttt{scatter} fastest (2.05 s); 2 nodes: reserved \texttt{pack} (3.20 s).
+\item One node: shared $\approx$10\% slower (spread 3--4\%).
+\item Median spread of the repetitions: 1.6\% \texttt{pack} vs 1.0\% \texttt{pack:excl}; 22\% \texttt{scatter} vs 2.4\% \texttt{scatter:excl} $\Rightarrow$ the figures use only reserved nodes.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}{Weak scaling --- diagonal model}
+\sideplot[0.48]{performance/P5-weak-diagonal.pdf}{%
+\texttt{synth\_overlap\_p$C$} on $C$ cores: always $250\,000$ rows per core. Efficiency = own time on 1 core (\texttt{p01}) / time on $C$ cores; ideal = 1.
+\begin{itemize}
+\item One node: from 0.94--0.99 (2 cores) to 0.88--0.90 (8 cores); time per iteration from 0.058 s to 0.064--0.066 s.
+\item 2 nodes (16 cores): 0.87--0.88, as on 8 cores: the second node costs almost nothing.
+\item Same trend for the three versions.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}{Weak scaling --- full model}
+\sideplot[0.48]{performance/P5-weak-full.pdf}{%
+Same files \texttt{synth\_overlap\_p$C$}.
+\begin{itemize}
+\item One node: from 0.99 (2 cores) to 0.90--0.91 (8 cores).
+\item 2 nodes (16 cores): 0.90--0.92, as on 8 cores.
+\item \optone{} $\approx$2$\times$ faster (0.20 s vs 0.42 s of \vbase{} per iteration on 1 core), but same efficiency: every version is compared with itself.
+\end{itemize}}
 \end{frame}
 
 % =====================================================================
@@ -660,12 +791,22 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 \begin{frame}{Discussion}
 \small
 \begin{description}
-\item[Size decides] On the real medical tables (all but \texttt{brainweb}) \vseq{} is enough (runs of at most 0.19 s on 32 cores). The parallel versions pay off from $\approx$0.5 M rows (full) and $\approx$2 M rows (diagonal).
-\item[Computation is the bottleneck] \optone{} full is 2$\times$ faster at every core count because every core does more useful work. In the diagonal model there is nothing to block.
-\item[Communication is not] \opttwo{} works as designed and removes most of the collective cost, but collectives are $\le$4\% of an iteration: up to 32 cores the time of an iteration is dominated by the local computation, not by the communication. Its regime (short iterations on many nodes) is exactly the noisy one we excluded.
-\item[Threads need care] False sharing, not the memory of the nodes, explains the slow and imbalanced thread-heavy splits.
+\item[Size decides] What matters is the work per iteration, not whether the data are real or synthetic. Real medical tables: at most 0.19 s on 32 cores, \vseq{} is enough. Large data: up to 29.4$\times$ (diagonal) and 52.5$\times$ (full) on 32 cores.
+\item[Computation is the bottleneck] \optone{} full: blocks of rows, 2$\times$ more useful FLOP/s, $\approx$2$\times$ faster than \vbase{} at every core count. Diagonal: \optone{} within 8\% of \vbase{}.
+\item[Communication is not] \opttwo{} removes most of the collective cost, but collectives are $\le$4\% of an iteration. Its regime (short iterations on many nodes) is exactly the noisy one we excluded.
+\item[Threads need care] \vbase{}, \opttwo{}: 1 thread per rank is fastest; with threads false sharing (and, full, Cholesky on one thread) makes ranks imbalanced. Not the memory: 2/4/6-channel nodes within 2\%.
 \end{description}
-\textbf{Related work}: \vbase{} with 8 threads has efficiency 0.39--0.53, like Sanderson \& Curtin ($\approx$0.63 on 16 threads); \optone{} without false sharing 0.91--0.94. Kwedlo's blocked variant 1.75--2.75$\times$ vs our 2.0--2.1$\times$.
+\end{frame}
+
+\begin{frame}{Comparison with related work}
+\small
+Only speedups measured in the same conditions as the paper (same reference, same kind of parallelism).
+\begin{itemize}
+\item \textbf{Sanderson \& Curtin} (OpenMP, diagonal, 16 threads): efficiency $\approx$0.63. Our \vbase{} with 8 threads: 0.39--0.53 (lower, false sharing); \optone{}: 0.91--0.94 (higher).
+\item \textbf{Lee et al.\ 2016} (one thread per cluster, 4 cores): 2--2.5$\times$. Ours with 4 threads: \vbase{} 2.2--3.6$\times$, \opttwo{} 2.3--3.7$\times$, \optone{} 3.6--3.8$\times$; rows, not clusters, so we scale beyond $K$ cores.
+\item \textbf{Lee et al.\ 2020} (2--3 machines, 202 rows): 2--4.5\% gain. Same on our smallest tables; on large data \optone{} is 3.7--4.0$\times$ faster on 4 nodes than on one.
+\item \textbf{Kwedlo} (blocked full model, 24 cores): 1.75--2.75$\times$ over his unblocked version. Our \optone{} full: 2.0--2.1$\times$ over \vbase{}, inside his range.
+\end{itemize}
 \end{frame}
 
 \begin{frame}{Conclusion and future work}
@@ -677,7 +818,8 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 \item Hybrid MPI + OpenMP EM, 2 models $\times$ 4 versions, \textbf{correct} in all 14\,259 runs (relative $\Delta\mathcal{L}<10^{-8}$).
 \item Speedup on 32 cores: \textbf{27--29$\times$} diagonal, \textbf{24--25$\times$} full, \textbf{$\approx$50$\times$} full with \optone{} (synthetic files).
 \item Weak scaling efficiency $\ge$ 0.87 up to 16 cores.
-\item Optimizing the computation pays; optimizing communication is correct but marginal here.
+\item Optimizing the computation pays; optimizing the communication works but is marginal here.
+\item With threads the split matters: \vbase{}, \opttwo{} up to 1.9$\times$ slower on one node, 4.0$\times$ on 4 nodes; \optone{} within 8\%.
 \end{itemize}
 \end{column}
 \begin{column}{0.46\textwidth}
@@ -686,7 +828,7 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 \begin{itemize}
 \item Combine \optone{} and \opttwo{}.
 \item Automatic choice of model/version/layout from the dataset (size, correlations, memory, BIC on a sample).
-\item Lift the memory limit of the full model for large $D$ (shared sums, covariances split among ranks).
+\item Make the full model possible for large $D$ (shared sums, covariances split among ranks).
 \item Rows distributed by measured rank speed.
 \item Blocked full model on GPUs; more nodes, larger real data.
 \end{itemize}
@@ -993,7 +1135,7 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
       $X^\top_{\mathcal{I}}\leftarrow$ rows of $\mathcal{I}$, transposed ($D\times B$) \tcp*{component $a$ of the $B$ rows contiguous}
       \For{$k\leftarrow 1$ \KwTo $K$}{
         \For{each tile of 8 rows of $\mathcal{I}$}{
-          solve $L_kz=x_i-\mu_k$ for the 8 rows together \tcp*{8 independent chains in SIMD (TRSM)}
+          solve $L_kz=x_i-\mu_k$ for the 8 rows together \tcp*{8 independent chains in SIMD}
           $\mathrm{LP}_{ik}\leftarrow c_k-\tfrac12\|z\|^2$\;
         }
       }
@@ -1003,7 +1145,7 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
       \tcp{M-step sums of the block, while $X^\top_{\mathcal{I}}$ is still in the cache}
       \For{$k\leftarrow 1$ \KwTo $K$}{
         $N_k\mathrel{+}=\sum_{i\in\mathcal{I}}R_{ki}$; $S_{ka}\mathrel{+}=\sum_{i\in\mathcal{I}}R_{ki}x_{ia}$\;
-        $Q_{k,ab}\mathrel{+}=\sum_{i\in\mathcal{I}}(R_{ki}x_{ia})\,x_{ib}$ for $b\le a$ \tcp*{register sum, ONE write per block (SYRK)}
+        $Q_{k,ab}\mathrel{+}=\sum_{i\in\mathcal{I}}(R_{ki}x_{ia})\,x_{ib}$ for $b\le a$ \tcp*{register sum, ONE write per block}
       }
     }
   }
@@ -1061,8 +1203,8 @@ $M\leftarrow K+KD+KD(D+1)/2+1$ \tcp*{size of the communication buffer cbuf}
 \small
 \begin{itemize}
 \item Per-thread buffers of the $K$ log-densities are \emph{slices of one allocated array}.
-\item Each slice is padded to a multiple of 64 bytes, but \texttt{malloc} aligns the array only to \textbf{16 bytes} $\Rightarrow$ slices are not aligned to cache lines.
-\item Two neighbouring slices can share one 64-byte line at their boundary: every write of a thread invalidates the line in the other core's cache (coherence traffic, MESI).
+\item Each slice is a multiple of 64 bytes long, but \texttt{malloc} does not guarantee that the array starts at the beginning of a 64-byte line $\Rightarrow$ slices may not be aligned to cache lines.
+\item Two neighbouring slices can share one 64-byte line at their boundary: every write of a thread invalidates the line in the cache of the other.
 \item Effect grows with the number of threads per rank $\Rightarrow$ 1 thread per rank is fastest, thread-heavy splits are slow and imbalanced.
 \item \optone{} diagonal: buffer is a local array of each thread (own stack). \optone{} full: buffers allocated once, \textbf{64-byte aligned}, every slice a multiple of 64 B.
 \end{itemize}
@@ -1077,7 +1219,7 @@ $M\leftarrow K+KD+KD(D+1)/2+1$ \tcp*{size of the communication buffer cbuf}
 \item Max relative difference of $\mathcal{L}$ vs \vseq{}: $5.1\cdot10^{-9}$ (diag), $7.7\cdot10^{-9}$ (full), both on \texttt{brainweb} (200 iterations). Elsewhere $\le 1.5\cdot10^{-10}$ (full), 0 to the logged digits (diag).
 \item Differences only from the \textbf{order of floating-point sums} (threads, ranks, blocks).
 \item \optone{} full: per-row Mahalanobis operations in the same order as \vbase{} $\Rightarrow$ bitwise identical; only the sums are reordered ($\sim10^{-12}$).
-\item \opttwo{} full: with 1 rank bitwise identical; with more, MPI may pick another reduction algorithm for the different message size.
+\item \opttwo{} full: same iterations and $\mathcal{L}$; with several ranks only last-digit differences (MPI may add the contributions of the ranks in another order).
 \item Same initial rows on every rank thanks to the seeded generator: no communication needed to agree.
 \end{itemize}
 \end{frame}
@@ -1091,7 +1233,7 @@ Spread of 3 repetitions, (max$-$min)/median, all layouts:
 Run duration & Median spread \\
 \midrule
 $<$ 10 ms & 8.2\% (above 70\% in 1 layout out of 10) \\
-10--100 ms & 4.0\% \\
+10--100 ms & 3.9\% \\
 $>$ 1 s & 1.7\% (1.0\% one exclusive node, 2.4\% reserved multi-node) \\
 \bottomrule
 \end{tabular}
@@ -1103,48 +1245,13 @@ $>$ 1 s & 1.7\% (1.0\% one exclusive node, 2.4\% reserved multi-node) \\
 \end{itemize}
 \end{frame}
 
-\begin{frame}{Backup: cost sweeps and dataset size}
-\begin{columns}[c]
-\begin{column}{0.5\textwidth}
-\centering\small\textbf{P1 sweep, full model}\\
-\includegraphics[width=\textwidth]{../../results/plots/performance/P1-sweep-full.pdf}
-\end{column}
-\begin{column}{0.5\textwidth}
-\centering\small\textbf{P12 speedup vs rows, diagonal}\\
-\includegraphics[width=\textwidth]{../../results/plots/performance/P12-size-diagonal.pdf}
-\end{column}
-\end{columns}
-\small
-\begin{itemize}
-\item Time grows linearly in $K$, as $D$ (diagonal) or $D^2$ (full): confirms $O(NKD)$ / $O(NKD^2)$.
-\item Smallest tables: 32 cores slower than one (diagonal); up to $\sim10^5$ rows speedup $\le 20$ on 32 cores.
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Backup: placement and ranks $\times$ threads (one node)}
-\begin{columns}[c]
-\begin{column}{0.4\textwidth}
-\centering\small\textbf{P6 placement, full}\\
-\includegraphics[width=0.95\textwidth]{../../results/plots/performance/P6-placement-full.pdf}
-\end{column}
-\begin{column}{0.4\textwidth}
-\centering\small\textbf{P7 ranks $\times$ threads, full}\\
-\includegraphics[width=0.95\textwidth]{../../results/plots/performance/P7-ranks-threads-full.pdf}
-\end{column}
-\end{columns}
-\small
-\begin{itemize}
-\item \texttt{pack} puts the 2/4 chunks on \emph{one} node (96 cores): only \texttt{scatter} spreads over nodes.
-\item Without \texttt{:excl}, ranks on remote nodes are not confined to reserved cores $\Rightarrow$ unreliable times.
-\end{itemize}
-\end{frame}
-
 \begin{frame}{Backup: why no \texttt{gene\_rnaseq} with the full model}
 \small
 \begin{itemize}
 \item $D=20\,264$: one $\Sigma_k$ has $D^2\approx4\cdot10^8$ values $\approx$ 3.3 GB; with $K=5$ $\approx$ 16 GB.
-\item Three such arrays ($\Sigma_k$, $L_k$, sums) $\approx$ 50 GB \textbf{per MPI process}, plus a private copy of the sums ($\approx$16 GB) \textbf{per thread} for the array reduction $\Rightarrow$ 180--520 GB per node.
-\item Statistically meaningless anyway: $N=801\ll D$, each $\Sigma_k$ has rank $\le N_k-1<D$, invertible only thanks to $\delta$; $\approx10^9$ parameters from 801 points.
+\item With $L_k$, the sums and one copy of the sums per thread $\Rightarrow$ 180--520 GB of RAM per node; the smallest nodes have 256 GB.
+\item Statistically meaningless anyway: $N=801\ll D$, every $\Sigma_k$ has $\approx2\cdot10^8$ values to estimate from 801 points $\Rightarrow$ singular; Cholesky succeeds only thanks to $\delta$ and the jitter.
+\item Time: the Cholesky factorizations alone are $\approx7\cdot10^{12}$ FLOPs per iteration, $>12$ min per iteration on one core, $>40$ h for 200 iterations (jobs: max 6 h).
 \item Diagonal model is fine: second message $\approx$ 1.6 MB (bandwidth-bound, \opttwo{} saves relatively little).
 \end{itemize}
 \end{frame}
@@ -1154,30 +1261,55 @@ $>$ 1 s & 1.7\% (1.0\% one exclusive node, 2.4\% reserved multi-node) \\
 \begin{itemize}
 \item One PBS job per (version, layout): nodes chosen by PBS. Two versions with the same computation (\vbase{} vs \opttwo{}) differ by $\le$ 2.6\% on one core $\Rightarrow$ job-to-job variability.
 \item CPU frequency (turbo) not fixed; network shared with other users.
-\item Memory configuration of the nodes not chosen (2/4/6 channels): checked afterwards, no effect, but only with 8 of the 24 cores of a socket.
-\item 1-rank-per-node layouts failed on multi-node (Open MPI binding) $\Rightarrow$ excluded everywhere; on one node this changes the best split by $\le$ 8\%.
+\item Memory of the nodes not chosen (2/4/6 channels): checked afterwards, no effect on the times, but only with 8 of the 24 cores of a socket.
+\item 1-rank-per-node layouts failed on several nodes (Open MPI binding) $\Rightarrow$ excluded everywhere; on one node this costs at most 8\%.
 \item Stop at 4 nodes. Binaries compiled without \texttt{-march} (SSE2): AVX-512 left on the table.
 \item Roofline FLOP/bytes are an analytic lower bound.
 \end{itemize}
 \end{frame}
 
-\begin{frame}{AI statement and references}
-\scriptsize
-\textbf{AI statement.} We used an AI assistant (Claude, by Anthropic) for: (i) support in writing and debugging the code; (ii) searching sources and papers for the state of the art and the datasets; (iii) mathematical and grammatical correction of the report. Design choices, experiments and analysis are our own, and we reviewed the output of the assistant.
+\begin{frame}{AI statement}
+\small
+We used an AI assistant (Claude, by Anthropic) for: (i) support in writing and debugging the code; (ii) searching sources and papers for the state of the art and the datasets; (iii) mathematical and grammatical correction of the report. Design choices, experiments and analysis are our own, and we reviewed the output of the assistant.
 
-\medskip
-\textbf{Main references}
-\begin{itemize}
-\item C. M. Bishop, \emph{Pattern Recognition and Machine Learning}, Springer, 2006, ch.~9.
-\item C. Sanderson, R. Curtin, multi-threaded GMM/EM in C++, ICSPCS 2017.
-\item W. Kwedlo, EM for GMM with linear algebra libraries on shared-memory systems, FedCSIS 2023.
-\item S. X. Lee et al., multithreaded EM (2016) and multi-node EM (2020), arXiv.
-\item L. Machlica et al., GMM estimation on GPU with CUDA, PDCAT 2011.
-\item R. Thakur, R. Rabenseifner, W. Gropp, Optimization of collective communication in MPICH, IJHPCA 2005.
-\item R. Chandra et al., \emph{Parallel Programming in OpenMP}, Morgan Kaufmann, 2001.
-\end{itemize}
-Full list of references: report, \href{https://github.com/HPC-2627/ParallelExpectationMaximizationClustering/blob/main/doc/latex/Group6-Report.pdf}{\texttt{doc/latex/Group6-Report.pdf}}.\\
-Code: \url{https://github.com/HPC-2627/ParallelExpectationMaximizationClustering}
+\bigskip
+Report: \href{https://github.com/HPC-2627/ParallelExpectationMaximizationClustering/blob/main/doc/latex/Group6-Report.pdf}{\textcolor{accentdark}{\texttt{doc/latex/Group6-Report.pdf}}}\\
+Code: \href{https://github.com/HPC-2627/ParallelExpectationMaximizationClustering}{\textcolor{accentdark}{\texttt{github.com/HPC-2627/ParallelExpectationMaximizationClustering}}}
+\end{frame}
+
+\begin{frame}{References (1/2)}
+\scriptsize
+\setbeamertemplate{enumerate item}{[\arabic{enumi}]}
+\setlength{\itemsep}{2pt}
+\begin{enumerate}
+\setcounter{enumi}{0}
+\item C. M. Bishop, \reflink{https://www.microsoft.com/en-us/research/wp-content/uploads/2006/01/Bishop-Pattern-Recognition-and-Machine-Learning-2006.pdf}{\emph{Pattern Recognition and Machine Learning}}, Springer, 2006, ch.~9.
+\item C. Sanderson, R. Curtin, \reflink{https://arxiv.org/abs/1707.09094}{``An open source C++ implementation of multi-threaded Gaussian mixture models, k-means and expectation maximisation''}, in \emph{Proc. ICSPCS}, 2017, pp.~1--8.
+\item W. Kwedlo, \reflink{https://doi.org/10.15439/2023F9859}{``Expectation-maximization algorithms for Gaussian mixture models using linear algebra libraries on parallel shared-memory systems''}, in \emph{Proc. FedCSIS}, ACSIS vol.~35, 2023, pp.~1047--1052.
+\item S. X. Lee, K. L. Lee, G. J. McLachlan, \reflink{https://arxiv.org/abs/1606.02054}{``A simple multithreaded implementation of the EM algorithm for mixture models''}, arXiv:1606.02054, 2016.
+\item S. X. Lee, G. J. McLachlan, K. L. Leemaqz, \reflink{https://arxiv.org/abs/2005.06848}{``Multi-node EM algorithm for finite mixture models''}, arXiv:2005.06848, 2020.
+\item L. Machlica, J. Van\v{e}k, Z. Zaj\'{i}c, \reflink{https://doi.org/10.1109/PDCAT.2011.40}{``Fast estimation of Gaussian mixture model parameters on GPU using CUDA''}, in \emph{Proc. PDCAT}, IEEE, 2011, pp.~167--172.
+\item M. J. Flynn, \reflink{https://doi.org/10.1109/PROC.1966.5273}{``Very high-speed computing systems''}, \emph{Proceedings of the IEEE}, vol.~54, no.~12, pp.~1901--1909, 1966.
+\item J. Yin, Y. Zhang, L. Gao, \reflink{https://doi.org/10.1016/j.jpdc.2017.07.005}{``Accelerating distributed Expectation--Maximization algorithms with frequent updates''}, \emph{J. Parallel Distrib. Comput.}, vol.~111, pp.~65--75, 2018.
+\item S. Srivastava, G. DePalma, C. Liu, \reflink{https://arxiv.org/abs/1806.07533}{``An asynchronous distributed expectation maximization algorithm for massive data: the DEM algorithm''}, arXiv:1806.07533, 2018.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{References (2/2)}
+\scriptsize
+\setbeamertemplate{enumerate item}{[\arabic{enumi}]}
+\setlength{\itemsep}{2pt}
+\begin{enumerate}
+\setcounter{enumi}{9}
+\item R. Thakur, R. Rabenseifner, W. Gropp, \reflink{https://doi.org/10.1177/1094342005051521}{``Optimization of collective communication operations in MPICH''}, \emph{Int. J. High Perform. Comput. Appl.}, vol.~19, no.~1, pp.~49--66, 2005.
+\item scikit-learn developers, \reflink{https://scikit-learn.org/stable/modules/generated/sklearn.mixture.GaussianMixture.html}{\texttt{sklearn.mixture.GaussianMixture}} (parameter \texttt{reg\_covar}, default $10^{-6}$), online documentation.
+\item I. Foster, \reflink{https://www.mcs.anl.gov/~itf/dbpp/}{\emph{Designing and Building Parallel Programs: Concepts and Tools for Parallel Software Engineering}}, Addison-Wesley, 1995.
+\item BYU CS584 course project, \reflink{https://faculty.cs.byu.edu/~snell/Classes/CS584/projectsF98/serr/PEMpaper.html}{``A parallel implementation of the Expectation Maximization algorithm''}, Brigham Young University, 1998.
+\item L. Hubert, P. Arabie, \reflink{https://doi.org/10.1007/BF01908075}{``Comparing partitions''}, \emph{Journal of Classification}, vol.~2, no.~1, pp.~193--218, 1985.
+\item G. Schwarz, \reflink{https://doi.org/10.1214/aos/1176344136}{``Estimating the dimension of a model''}, \emph{The Annals of Statistics}, vol.~6, no.~2, pp.~461--464, 1978.
+\item R. Chandra, L. Dagum, D. Kohr, D. Maydan, J. McDonald, R. Menon, \emph{Parallel Programming in OpenMP}, Morgan Kaufmann, 2001, ISBN 1-55860-671-8.
+\item H. Akaike, \reflink{https://doi.org/10.1109/TAC.1974.1100705}{``A new look at the statistical model identification''}, \emph{IEEE Trans. Automatic Control}, vol.~19, no.~6, pp.~716--723, 1974.
+\end{enumerate}
 \end{frame}
 
 \end{document}
