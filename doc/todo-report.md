@@ -8,14 +8,14 @@
 - [X] Read I. Introduction
 - [X] Read II. Parallel Design Methodology
 - [X] Read III. Experimental Setup & Dataset
-- [WIP] Read IV. Performance Evaluation
+- [X] Read IV. Performance Evaluation
 - [ ] Read V. Discussion
 - [ ] Read VI. Conclusion
 - [ ] Read References
 - [ ] Presentation
 
 ### Markdown files
-- [] Read [`README.md`](../README.md)
+- [ ] Read [`README.md`](../README.md)
 - [X] Read [`doc/datasets.md`](../doc/datasets.md)
 - [X] Read [`doc/em-explained.md`](../doc/em-explained.md)
 - [X] Read [`doc/exec-cluster.md`](../doc/exec-cluster.md)

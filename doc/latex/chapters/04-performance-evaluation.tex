@@ -381,17 +381,17 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \captionof{figure}{Load imbalance between the MPI ranks, Optimization~2, full model.}\label{fig:p11-full}
 \par}
 \end{figblock}
-\par\medskip\noindent\textcolor{red}{\textbf{[DONE UNTIL HERE (Mike).]}}\par\medskip
 
 \clearpage % Chapter IV: every figure and its description on a new page
 \begin{figblock}
-\paragraph{Rank $\times$ thread su un nodo, modello diagonale} (Figura~\ref{fig:p7-diag}).
+\paragraph{Ranks $\times$ threads on one node, diagonal model} (Figure~\ref{fig:p7-diag}).
 \begin{itemize}
-\item \emph{Cosa mostra la figura.} Il modo migliore di dividere gli 8 core di un nodo tra rank MPI e thread OpenMP. La versione è Optimization~2, sul file sintetico più grande (\texttt{synth\_overlap\_p16}). Il nodo è riservato (\texttt{pack:excl}).
-\item \emph{Come si legge.} Ogni barra è una divisione dei core: da 8 rank $\times$ 1 thread, a sinistra, a 1 rank $\times$ 8 thread, a destra. La barra con il bordo rosso è la più veloce.
-\item \emph{Tempo per iterazione.} L'altezza della barra è il tempo di un'iterazione di EM su tutto il dataset: E-step, M-step e comunicazione, senza la lettura del file e l'inizializzazione (Sezione~\ref{sec:method}). È la mediana delle 3 ripetizioni: più la barra è bassa, meglio è. 
-\item \emph{Risultato.} La divisione più veloce è 8 rank $\times$ 1 thread, con 0.131~s per iterazione. Le altre impiegano da 0.176 a 0.225~s, cioè dal 34 al 72\% in più. Il motivo è il modo in cui Optimization~2 usa i thread (Sezione~\ref{sec:disc-split}).
-\item \emph{1 rank $\times$ 8 thread.} È la seconda più veloce, ma le altre figure non la usano. Su 2 e 4 nodi, infatti, non è stato possibile eseguire i run con un solo rank per nodo. Per usare la stessa regola a ogni numero di core, queste divisioni sono escluse ovunque, anche su un nodo (Sezione~\ref{sec:method}).
+\item \emph{What the figure shows.} The best way to divide the 8 cores of one node between MPI ranks and OpenMP threads. The version is Optimization~2, on the largest synthetic file (\texttt{synth\_overlap\_p16}). The node is reserved (\texttt{pack:excl}).
+\item \emph{How to read it.} Every bar is one division of the cores: from 8 ranks $\times$ 1 thread, on the left, to 1 rank $\times$ 8 threads, on the right. The bar with the red border is the fastest.
+\item \emph{Time per iteration.} Every run performs many EM iterations on the whole dataset. Their total time (E-step, M-step and communication, without the reading of the file and the initialization) is divided by the number of iterations: the height of the bar is therefore the average time of one iteration (Section~\ref{sec:method}). It is the median of the 3 repetitions: the lower the bar, the better.
+\item \emph{Link with the duration of the run.} To get the duration of the whole run, the one written above the bars of Figure~\ref{fig:p8-diag}, it is enough to multiply by the number of iterations. With 8 ranks $\times$ 1 thread, for example, the run performs 145 iterations: $0.131~\text{s} \times 145 \approx 19$~s.
+\item \emph{Result.} The fastest division is 8 ranks $\times$ 1 thread, with 0.131~s per iteration. The others take from 0.176 to 0.225~s, that is, 35 to 72\% more. The reason is the way Optimization~2 uses the threads (Section~\ref{sec:disc-split}).
+\item \emph{1 rank $\times$ 8 threads.} It is the second fastest, but the other figures do not use it. On 2 and 4 nodes, in fact, it was not possible to run with a single rank per node. At start-up, Open MPI must assign to every rank the cores on which it works: this step is called \emph{binding}. On several nodes, with a single rank per node, this assignment failed, and the runs did not start. To use the same rule at every core count, these divisions are excluded everywhere, also on one node (Section~\ref{sec:method}).
 \end{itemize}
 
 {\centering
@@ -402,11 +402,11 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 
 \clearpage % Chapter IV: every figure and its description on a new page
 \begin{figblock}
-\paragraph{Rank $\times$ thread su un nodo, modello completo} (Figura~\ref{fig:p7-full}).
+\paragraph{Ranks $\times$ threads on one node, full model} (Figure~\ref{fig:p7-full}).
 \begin{itemize}
-\item \emph{Cosa mostra la figura.} Come nel modello diagonale, sul file \texttt{synth\_rare\_p16}.
-\item \emph{Risultato.} Anche qui la più veloce è 8 rank $\times$ 1 thread: 5.32~s per iterazione. Le altre impiegano da 5.88 a 7.19~s, cioè dall'11 al 35\% in più.
-\item \emph{1 rank $\times$ 8 thread.} Anche qui è la seconda più veloce, ed è esclusa dalle altre figure per lo stesso motivo.
+\item \emph{What the figure shows.} As in the diagonal model (Figure~\ref{fig:p7-diag}), on the largest synthetic file of the full model (\texttt{synth\_rare\_p16}). Bars and times are read in the same way.
+\item \emph{Result.} Here too the fastest division is 8 ranks $\times$ 1 thread, with 5.32~s per iteration. The others take from 5.88 to 7.19~s, that is, 10.5 to 35\% more. The difference is therefore smaller than in the diagonal model, where it reaches 72\%.
+\item \emph{1 rank $\times$ 8 threads.} Here too it is the second fastest, with 5.88~s, and it is excluded from the other figures for the same reason.
 \end{itemize}
 
 {\centering
@@ -416,24 +416,39 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \end{figblock}
 
 \clearpage % Chapter IV: every figure and its description on a new page
-\paragraph{The four PBS placements} (Figures~\ref{fig:p6-diag} and~\ref{fig:p6-full}).
+\begin{figblock}
+\paragraph{The four PBS placements, diagonal model} (Figure~\ref{fig:p6-diag}).
 \begin{itemize}
-\item \emph{How to read the figure.} Optimization~2 on the largest synthetic dataset (\texttt{synth\_overlap\_p16} in the diagonal model, \texttt{synth\_rare\_p16} in the full one), with the same split for all the placements: 2 ranks $\times$ 4 threads per node. For every number of requested nodes there are four bars: \texttt{pack} and \texttt{scatter}, on shared and exclusive nodes.
-\item \emph{\texttt{pack}.} It puts the whole request on a single node, also when 2 or 4 nodes are requested: a node has 96 cores.
-\item \emph{\texttt{scatter} on shared nodes.} It is the slowest and least stable placement.
-\item \emph{Shared or exclusive node.} On one node, in the full model the shared node is slower than the exclusive one (+10\%). In the diagonal model, instead, it is faster ($-7$\%), with a spread between the repetitions of 11\% on the exclusive node.
-\item \emph{With the best split.} On 8 cores and on the long datasets of the full model, \vbase{} and Optimization~2 are 15--22\% slower with \texttt{pack} than with \texttt{pack:excl}: they depend on the memory bandwidth and on the caches, which the other jobs share. Optimization~1 is at most 5\% slower.
-\item \emph{Stability.} On the runs longer than 1~s the median spread of the 3 repetitions is 1.6\% with \texttt{pack} on one node and 22\% with \texttt{scatter} on several nodes (above 68\% in one layout out of ten). The reason is that other jobs use the same cores, the same memory bandwidth and the same caches. This is why the other figures use only \texttt{pack:excl} and \texttt{scatter:excl}.
+\item \emph{What the figure shows.} How much the time per iteration changes depending on how PBS, the system that assigns the nodes to the jobs, distributes the cores. The version is Optimization~2, on the largest synthetic file (\texttt{synth\_overlap\_p16}). The division of the cores is the same for all the bars: 2 ranks $\times$ 4 threads per node.
+\item \emph{The four placements.} With \texttt{pack}, PBS puts all the requested cores on a single node, also when 2 or 4 nodes are requested: a node has 96 cores, so they fit. With \texttt{scatter}, instead, it really divides them over 2 or 4 different nodes. Each of the two can be \emph{shared}, that is, the node can also host jobs of other users, or \emph{reserved} (\texttt{excl}, hatched bars).
+\item \emph{How to read it.} For every number of requested nodes there are up to four bars, one per placement: the lower the bar, the better. On 1 node \texttt{scatter} does not exist, so there are only the two bars of \texttt{pack}. The small black line goes from the fastest repetition to the slowest one.
+\item \emph{Shared \texttt{scatter}.} It is the slowest placement: on 2 and 4 nodes it takes about 0.21~s per iteration, 1.7 to 3.7 times the other placements. It is also the least stable: on 4 nodes the repetitions differ by up to 46\%.
+\item \emph{Reserved \texttt{scatter}.} On 2 and 4 nodes it is the fastest: 0.111 and 0.056~s per iteration.
+\item \emph{One node.} The two bars are almost equal: the difference is about 8\%, while the repetitions on the reserved node vary by 11\%. On one node, therefore, it cannot be said which of the two is faster.
 \end{itemize}
 
-\begin{figblock}
 {\centering
 \includegraphics[width=0.6\textwidth]{../../results/plots/performance/P6-placement-diagonal.pdf}
 \captionof{figure}{Effect of the PBS placement on the time per iteration, diagonal model.}\label{fig:p6-diag}
 \par}
 \end{figblock}
 
+\clearpage % Chapter IV: every figure and its description on a new page
 \begin{figblock}
+\paragraph{The four PBS placements, full model} (Figure~\ref{fig:p6-full}).
+\begin{itemize}
+\item \emph{What the figure shows.} As in the diagonal model (Figure~\ref{fig:p6-diag}), on the largest synthetic file of the full model (\texttt{synth\_rare\_p16}).
+\item \emph{On several nodes.} As in the diagonal model, shared \texttt{scatter} is the slowest: on 2 nodes it takes 9.0~s per iteration, 2.4 to 2.8 times the other placements. On 4 nodes the fastest is reserved \texttt{scatter}, with 2.05~s. On 2 nodes, instead, the fastest is reserved \texttt{pack}, with 3.20~s, that is, the 16 cores on a single node.
+\item \emph{One node.} Here, unlike in the diagonal model, the difference is clear: the shared node is slower by about 10\%, while the repetitions vary by only 3--4\%.
+\item \emph{With the best division.} The same effect is also visible with the fastest division of every version, that is, the one of the other figures. On 8 cores of one node, on the long datasets of the full model, \vbase{} and Optimization~2 are 15 to 22\% slower on the shared node: they depend on the memory bandwidth and on the caches, which there are also used by the other jobs. Optimization~1 is at most 5\% slower.
+\item \emph{Why the other figures use reserved nodes.} To compare the versions, the measurements must be repeatable: the same run, repeated 3 times, must give almost the same time. On a shared node, however, other jobs can use the same memory and the same caches, and the time changes from one repetition to the next. Over all the runs longer than one second, the typical (median) difference between the 3 repetitions is:
+\begin{itemize}
+\item on one node: 1.6\% if it is shared (\texttt{pack}) and 1.0\% if it is reserved (\texttt{pack:excl});
+\item on several nodes: 22\% if they are shared (\texttt{scatter}) and 2.4\% if they are reserved (\texttt{scatter:excl}). With shared \texttt{scatter}, about one time out of ten, the difference exceeds 68\%.
+\end{itemize}
+This is why the other figures use only reserved nodes: \texttt{pack:excl} on one node and \texttt{scatter:excl} on several nodes.
+\end{itemize}
+
 {\centering
 \includegraphics[width=0.6\textwidth]{../../results/plots/performance/P6-placement-full.pdf}
 \captionof{figure}{Effect of the PBS placement on the time per iteration, full model.}\label{fig:p6-full}
@@ -443,7 +458,14 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \clearpage % Chapter IV: every figure and its description on a new page
 \subsection{Weak Scaling}
 \begin{figblock}
-\paragraph{Diagonal model} (Figure~\ref{fig:p5-diag}). The file \texttt{synth\_overlap\_p}$C$ has $C$ times the rows of \texttt{synth\_overlap\_p01} and runs on $C$ cores, so the data per core is constant; the efficiency of a version is its own time on one core divided by its time on $C$ cores. The three versions behave the same: between 0.87 and 0.99 on one node, and 0.87--0.88 on 16 cores (2 nodes).
+\paragraph{Weak scaling, diagonal model} (Figure~\ref{fig:p5-diag}).
+\begin{itemize}
+\item \emph{What the figure shows.} What happens when the cores and the data grow together. The file \texttt{synth\_overlap\_p}$C$ has $C$ times the rows of \texttt{synth\_overlap\_p01}, and runs on $C$ cores: every core therefore always has the same number of rows (Section~\ref{sec:dataset}). In the ideal case the time per iteration stays the same.
+\item \emph{Efficiency.} It is the time per iteration of a version on 1 core, with \texttt{p01}, divided by its time on $C$ cores, with \texttt{p}$C$. Every version is compared with itself, not with \vseq{}. In the ideal case it is 1: this is the dashed line.
+\item \emph{On one node.} The efficiency drops a little as the cores grow: from 0.94--0.99 on 2 cores to 0.88--0.90 on 8 cores. The time per iteration goes from 0.058~s on 1 core to 0.064--0.066~s on 8 cores.
+\item \emph{On 2 nodes.} On 16 cores the efficiency is 0.87--0.88, almost the same as on 8 cores: moving to the second node costs almost nothing.
+\item \emph{The three versions.} They follow the same trend.
+\end{itemize}
 
 {\centering
 \includegraphics[width=0.52\textwidth]{../../results/plots/performance/P5-weak-diagonal.pdf}
@@ -453,10 +475,17 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 
 \clearpage % Chapter IV: every figure and its description on a new page
 \begin{figblock}
-\paragraph{Full model} (Figure~\ref{fig:p5-full}). All the versions stay between 0.90 and 0.99 up to 16 cores (0.90--0.92 on 2 nodes): with the split of the figures the ranks of \vbase{} and Optimization~2 are balanced, and the weak scaling is the same for the three versions.
+\paragraph{Weak scaling, full model} (Figure~\ref{fig:p5-full}).
+\begin{itemize}
+\item \emph{What the figure shows.} As in the diagonal model (Figure~\ref{fig:p5-diag}), with the same files \texttt{synth\_overlap\_p}$C$.
+\item \emph{On one node.} The efficiency drops from 0.99 on 2 cores to 0.90--0.91 on 8 cores.
+\item \emph{On 2 nodes.} On 16 cores the efficiency is 0.90--0.92, as on 8 cores: here too the second node costs almost nothing.
+\item \emph{The three versions.} They follow the same trend. Optimization~1 is about 2 times faster (0.20~s per iteration on 1 core, against 0.42~s of \vbase{}), but its efficiency is the same, because every version is compared with itself.
+\end{itemize}
 
 {\centering
 \includegraphics[width=0.52\textwidth]{../../results/plots/performance/P5-weak-full.pdf}
 \captionof{figure}{Weak scaling, full model: \texttt{synth\_overlap\_p}$C$ on $C$ cores.}\label{fig:p5-full}
 \par}
 \end{figblock}
+\par\medskip\noindent\textcolor{red}{\textbf{[DONE UNTIL HERE (Mike).]}}\par\medskip

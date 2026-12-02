@@ -601,7 +601,7 @@ def p5_weak(ctx, model):
     ax.set_ylim(0, eff_max * 1.1 + 0.05)
     legend_from(fig, [ax], ncol=2)
     title(fig, "Weak scaling: the data per core is kept constant",
-          f"{MODEL_TXT[model]}, {fam}_pC on C cores\n{scale_txt(ctx.args)}")
+          f"{MODEL_TXT[model]}, {fam}_pC on C cores\n{scale_txt(ctx.args, sorted(set(cs)))}")
     save(fig, ctx.out, f"P5-weak-{model}", ctx.fmts)
 
 
