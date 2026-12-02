@@ -47,7 +47,7 @@ The source of each technique in our code, how close we follow it and whether it 
 
 ## 2. Other references of the report
 
-`Report key` above is the `\cite{key}` of [Group6-Report.tex](latex/Group6-Report.tex). The report also cites, not linked to the parallel code:
+`Report key` above is the `\cite{key}` of the report (bibliography in [07-references.tex](latex/chapters/07-references.tex)). The report also cites, not linked to the parallel code:
 
 - `chandra` (Chandra et al., *Parallel Programming in OpenMP*, 2001): *Data Dependence Analysis*;
 - `hubert` (adjusted Rand index, formula of [eval.c](../src/common/eval.c)): *Dataset*;

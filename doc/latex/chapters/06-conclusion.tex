@@ -1,0 +1,21 @@
+% !TEX root = ../Group6-Report.tex
+\section{Conclusion}
+We parallelized the EM algorithm for Gaussian mixtures with a hybrid MPI+OpenMP design, for the diagonal and the full covariance model: \vseq{}, \vbase{} and two optimizations per model, eight programs in total. The design splits the rows among the ranks and the threads, keeps the parameters replicated and reduces only the sums of every iteration, so the communication does not depend on the number of rows. The data dependence analysis of every OpenMP loop shows that all the dependences are removed by privatization, reductions and the end of a loop, except the recurrences that are inherent to EM. In all the 14\,259 runs the parallel versions reach the same iterations and the same log-likelihood as \vseq{} (relative difference below $10^{-8}$).
+
+The measurements on up to 4 nodes (32 cores) of the HPC3 cluster (2 nodes, 16 cores, for the weak scaling), on exclusive nodes and with the fastest split with at least 2 ranks per node for every core count, give four results:
+\begin{itemize}
+\item \emph{The amount of data decides.} The public medical datasets we found are too small: their runs last milliseconds and \vseq{} is enough. On large data, the synthetic files of 0.5--4 million rows and the 11.9 million voxels of \texttt{brainweb}, the parallel versions scale.
+\item \emph{The computation is the bottleneck.} All the versions scale: in the diagonal model the three reach a speedup of 27--29 on 32 cores; in the full model \vbase{} and Optimization~2 reach 24--25 and Optimization~1 about 50 on the synthetic files, because the blocks of rows make every core about 2 times faster than \vbase{}, at every core count (27 on \texttt{brainweb}, where $D=1$ leaves nothing to block). In the diagonal model there is nothing to block, and the versions are within 8\%.
+\item \emph{The communication is not.} Optimization~2 removes most of the cost of the collectives (from 0.6 to 0.08~ms per iteration in the diagonal model, from 6.5 to 0.5~ms in the full one, with 2 ranks $\times$ 4 threads per node), but the collectives are at most 4\% of an iteration: up to 32 cores the time of an iteration is dominated by the local computation, not by the communication.
+\item \emph{The split matters for the threads.} \vbase{} and Optimization~2 are up to 1.9 times slower on one node with 4 threads per rank than with one (up to 4.0 on 4 nodes), and their ranks become imbalanced (up to 19\% median); Optimization~1, without false sharing, is as fast with every split.
+\end{itemize}
+
+\paragraph{Future work}
+\begin{itemize}
+\item Combine the two optimizations in one program (the computation of Optimization~1 with the single collective of Optimization~2), now measured separately on purpose.
+\item An automatic choice of the model and of the version. A script would read a dataset before running EM and look at its size ($N$, $D$), at the memory that the full model would need ($K D^2$ values per rank and per thread), and at how the variables are distributed (correlations, skewness). From these it would propose the diagonal or the full model (full only if the variables are correlated and $KD^2$ fits in memory; the proposal confirmed with the BIC on a sample of the rows, as in Figure~\ref{fig:c6}), and the version and layout from the measurements of this report (\vseq{} for the small tables, whose runs last milliseconds, and Optimization~1 on several nodes for the large ones).
+\item Lift the memory limit of the full model for large $D$: today every rank keeps the parameters and every thread a private copy of the sums ($KD^2$ values each), which makes \texttt{gene\_rnaseq} ($D=20\,264$) impossible with the full model. The sums of a rank could be accumulated in one shared buffer by blocks of rows, and the covariance matrices could be split among the ranks.
+\item Distribute the rows according to the measured speed of every rank instead of evenly, so that a slower rank receives fewer rows and the others wait less at the collectives.
+\item Move the blocked computation of the full model to GPUs, where many rows can be processed at the same time (EM on GPUs: Machlica et al.~\cite{machlica}).
+\item Scale to more nodes and use larger real datasets.
+\end{itemize}

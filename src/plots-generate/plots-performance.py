@@ -348,10 +348,21 @@ def place_txt(p):
     return f"8 cores (1 node): {PLACE_LABEL.get(p, p)}"
 
 
-def scale_txt(args):
-    """Placements of the scaling curves, for the subtitles (see best_split)."""
-    return (f"1-8 cores (1 node): {PLACE_LABEL.get(args.placement, args.placement)}\n"
-            f"16-32 cores (2-4 nodes): {PLACE_LABEL.get(args.multi_placement, args.multi_placement)}")
+def scale_txt(args, cores=None):
+    """Placements of the scaling curves, for the subtitles (see best_split). cores: the core
+    counts actually drawn (e.g. BREAKDOWN_CORES), so the subtitle names only those."""
+    one, multi = PLACE_LABEL.get(args.placement, args.placement), PLACE_LABEL.get(args.multi_placement, args.multi_placement)
+    if cores is None:
+        return f"1-8 cores (1 node): {one}\n16-32 cores (2-4 nodes): {multi}"
+    join = lambda cs: " and ".join([", ".join(str(c) for c in cs[:-1]), str(cs[-1])] if len(cs) > 1 else [str(cs[0])])
+    lo, hi = [c for c in cores if c <= 8], [c for c in cores if c > 8]
+    parts = []
+    if lo:
+        parts.append(f"{join(lo)} core{'s' if lo != [1] else ''} (1 node): {one}")
+    if hi:
+        n = sorted({c // 8 for c in hi})
+        parts.append(f"{join(hi)} cores ({join(n)} nodes): {multi}")
+    return "\n".join(parts)
 
 
 def title(fig, text, sub=None):
@@ -708,7 +719,7 @@ def p8_breakdown(ctx, model):
     legend_from(fig, [c.ax for c in cells], ncol=2)
     title(fig, "Where the time goes: the whole run split by phase",
           f"{MODEL_TXT[model]}; seq = baseline-sequential, base = baseline-MPI-OpenMP; total time above"
-          f"\n{scale_txt(ctx.args)}")
+          f"\n{scale_txt(ctx.args, BREAKDOWN_CORES)}")
     save(fig, ctx.out, f"P8-breakdown-{model}", ctx.fmts)
 
 
@@ -949,7 +960,7 @@ def p11_imbalance(ctx, model):
     top_legend(fig, h, ["mean over the ranks", "fastest to slowest rank",
                         "+% = extra time of the slowest rank (the others wait)"], ncol=3)
     title(fig, "Load imbalance between MPI ranks",
-          f"{VERSION_LABEL[v]}, {MODEL_TXT[model]}, {ds[0]}\n{scale_txt(ctx.args)}")
+          f"{VERSION_LABEL[v]}, {MODEL_TXT[model]}, {ds[0]}\n{scale_txt(ctx.args, sorted(set(d.cores)))}")
     save(fig, ctx.out, f"P11-imbalance-{model}", ctx.fmts)
 
 
