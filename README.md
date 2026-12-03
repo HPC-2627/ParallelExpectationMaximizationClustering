@@ -32,7 +32,7 @@
 
 ### About
 
-High Performance Computing (HPC) project (University of Trento): parallel Expectation-Maximization (EM) clustering.
+High Performance Computing (HPC) project, Group 6 (Department of Information Engineering and Computer Science, University of Trento): parallel Expectation-Maximization (EM) clustering.
 
 **Authors:** 
 - Michael Bernasconi
@@ -46,7 +46,7 @@ In this project we used an AI assistant (Claude, by Anthropic) for three purpose
 
 The goal of the project is to **parallelize the Expectation-Maximization (EM) algorithm for clustering with Gaussian mixture models (GMM)** with a hybrid **MPI + OpenMP** implementation in C, and to measure how it scales on the cluster of the University of Trento (speedup, efficiency, strong and weak scaling, single and multiple nodes).
 
-EM alternates two steps until the log-likelihood converges: the **E-step** computes for every point the responsibility of each of the $K$ clusters, the **M-step** recomputes weights, means and covariances from those responsibilities. The cost is dominated by the E-step, which is independent for every point, so the rows of the dataset can be split among MPI ranks and OpenMP threads; only the sufficient statistics have to be combined at every iteration. The explanation of the algorithm (formulas, notation, parallelism) is in [doc/em-explained.md](doc/em-explained.md).
+EM alternates two steps until the log-likelihood converges: the **E-step** computes for every point the responsibility of each of the $K$ clusters, the **M-step** recomputes weights, means and covariances from those responsibilities. The E-step of every point is independent of the others and the M-step is a sum over the points, so the rows of the dataset can be split among MPI ranks and OpenMP threads; only the log-likelihood and the M-step sums (sufficient statistics) have to be combined with a global reduction at every iteration. The explanation of the algorithm (formulas, notation, parallelism) is in [doc/em-explained.md](doc/em-explained.md).
 
 ### Models
 
@@ -66,7 +66,7 @@ Each model has four versions, eight programs in total: `baseline-sequential` (th
 |---|---|
 | [`baseline-sequential`](src/diagonal/PEMC-baseline-sequential-diagonal.c) | correctness reference and serial time |
 | [`baseline-MPI-OpenMP`](src/diagonal/PEMC-baseline-MPI-OpenMP-diagonal.c) | hybrid MPI + OpenMP parallelization, two `MPI_Allreduce` per iteration |
-| [`opt1-MPI-OpenMP`](src/diagonal/PEMC-opt1-MPI-OpenMP-diagonal.c) | **computation**: E-step and M-step fused in one pass (no responsibility matrix), one parallel region per iteration, a thread-local buffer per thread (no false sharing); communication as in `baseline-MPI-OpenMP` |
+| [`opt1-MPI-OpenMP`](src/diagonal/PEMC-opt1-MPI-OpenMP-diagonal.c) | **computation**: E-step and M-step fused in one pass (no responsibility matrix, $X$ read once per iteration instead of twice), one parallel region per iteration with the cluster terms split among the threads, a buffer on the stack of each thread (no false sharing); communication as in `baseline-MPI-OpenMP` |
 | [`opt2-MPI-OpenMP`](src/diagonal/PEMC-opt2-MPI-OpenMP-diagonal.c) | **communication**: ONE `MPI_Allreduce` per iteration instead of two (the log-likelihood travels in the same buffer as the M-step sums); computation identical to `baseline-MPI-OpenMP` |
 
 #### Full covariance ([`src/full/`](src/full/))
@@ -75,10 +75,10 @@ Each model has four versions, eight programs in total: `baseline-sequential` (th
 |---|---|
 | [`baseline-sequential`](src/full/PEMC-baseline-sequential-full.c) | correctness reference and serial time |
 | [`baseline-MPI-OpenMP`](src/full/PEMC-baseline-MPI-OpenMP-full.c) | hybrid MPI + OpenMP parallelization (Cholesky), two `MPI_Allreduce` per iteration |
-| [`opt1-MPI-OpenMP`](src/full/PEMC-opt1-MPI-OpenMP-full.c) | **computation**: as the diagonal `opt1` (fused pass, one parallel region per iteration with the K Cholesky factorizations split among the threads, no false sharing), plus blocks of B rows (`-b`, default 64) with the forward substitution in SIMD over 8 rows at a time (Kwedlo 2023); communication as in `baseline-MPI-OpenMP` |
-| [`opt2-MPI-OpenMP`](src/full/PEMC-opt2-MPI-OpenMP-full.c) | **communication** (same idea as the diagonal `opt2`): ONE `MPI_Allreduce` per iteration instead of two (the log-likelihood in the same buffer as the sums) and `sxx` sent as its lower triangle only (K·D(D+1)/2 values instead of K·D²); computation identical to `baseline-MPI-OpenMP` full |
+| [`opt1-MPI-OpenMP`](src/full/PEMC-opt1-MPI-OpenMP-full.c) | **computation**: as the diagonal `opt1` (fused pass, one parallel region per iteration with the K Cholesky factorizations split among the threads, 64-byte aligned buffers, no false sharing), plus blocks of B rows (`-b`, default 64), transposed so that the forward substitution runs in SIMD over 8 rows at a time (idea inspired by Kwedlo 2023); communication as in `baseline-MPI-OpenMP` |
+| [`opt2-MPI-OpenMP`](src/full/PEMC-opt2-MPI-OpenMP-full.c) | **communication** (same idea as the diagonal `opt2`): ONE `MPI_Allreduce` per iteration instead of two (the log-likelihood in the same buffer as the sums) and `sxx` sent as its lower triangle only (K·D(D+1)/2 values instead of K·D²: with K = 6, D = 50 the message goes from about 120 KB to 61 KB); computation identical to `baseline-MPI-OpenMP` full |
 
-With the same dataset and options, all the versions of a model reach the same number of iterations and the same log-likelihood (relative difference below 1e-8).
+With the same dataset and options, all the versions of a model reach the same number of iterations and the same log-likelihood (relative difference below 1e-8: at most 5.1e-9 in the diagonal model and 7.7e-9 in the full one, both on `brainweb`). The only differences come from the order of the floating-point sums (threads, ranks, blocks).
 
 ## Repository structure
 
@@ -110,7 +110,7 @@ With the same dataset and options, all the versions of a model reach the same nu
 
 ## Data
 
-Every dataset is converted to the same binary format (header `int32` N, D + `float64` matrix in row-major order, labels in a separate file) and every column is standardized (z-score).
+Every dataset is converted to the same binary format (header `int32` N, D + `float64` matrix in row-major order, labels in a separate file, one `int32` per row). The preprocessing is the same for all: only numeric columns (identifiers removed), constant columns dropped, every column standardized (z-score). The labels are used only to evaluate the clustering (adjusted Rand index, purity), never by EM.
 
 - **Code:** [`src/dataset-managed/`](src/dataset-managed/) (generate, download, convert, verify)
 - **How to run:** [exec-cluster.md, Phase 2: Datasets](doc/exec-cluster.md#phase-2-datasets)
@@ -119,13 +119,19 @@ Every dataset is converted to the same binary format (header `int32` N, D + `flo
 
 ### Synthetic datasets
 
-Three profiles generated from a known Gaussian mixture (true labels available, deterministic with seed 42). They are used for correctness checks and for the weak and strong scaling, because the real datasets are small (9 of 10 have at most 254 000 rows, their runs last milliseconds) and their $N$ cannot grow with the number of cores $C$ ($C = P \cdot T$, MPI ranks × OpenMP threads): only `brainweb` (11.9 M voxels) is large enough, and it is used for the strong scaling. Weak scaling: one file per number of cores $C \in \{1,2,4,8,16\}$ (the suffix `_p`$C$ of the file is the number of cores, e.g. `synth_rare_p16` is the file for $C = 16$) with $N = 250\,000 \cdot C$ rows; strong scaling: the same files on 1 to 32 cores (the figures use `_p08` and `_p16`). About 5 GB in total.
+Three profiles generated from a known Gaussian mixture (true labels available, deterministic with seed 42). They are used for correctness checks and for the weak and strong scaling, because the real datasets are small (9 of 10 have at most 254 000 rows: on 32 cores their runs last from 0.7 ms to 0.19 s) and their $N$ cannot grow with the number of cores $C$ ($C = P \cdot T$, MPI ranks × OpenMP threads): only `brainweb` (11.9 M voxels) is large enough, and it is used for the strong scaling. Weak scaling: one file per number of cores $C \in \{1,2,4,8,16\}$ (the suffix `_p`$C$ of the file is the number of cores, e.g. `synth_rare_p16` is the file for $C = 16$) with $N = 250\,000 \cdot C$ rows (nested files: each contains the rows of the previous one); strong scaling: the same files on 1 to 32 cores (the figures use `_p08` and `_p16`, plus `brainweb`). About 5 GB in total.
 
 | | `synth_clean` | `synth_overlap` | `synth_rare` |
 |---|---|---|---|
+| Role | easy, satisfies the model | realistic | hard |
 | Clusters $K$ / variables $D$ | 4 / 10 | 5 / 20 | 6 / 50 |
-| Covariance inside a cluster | diagonal | correlated | diagonal |
-| What it tests | correctness, reference for scaling | overlapping clusters, diagonal model mismatch | rare group (1%), 2% outliers, high $D$ |
+| Cluster weights | 25, 25, 25, 25% | 30, 25, 20, 15, 10% | 40, 25, 18, 12, 4, 1% |
+| Separation of the means | 6.0 (well separated) | 2.5 (overlapping) | 4.0 (intermediate) |
+| Covariance inside a cluster | diagonal | correlated (3-factor model) | diagonal |
+| Outliers / skewed variables | no / no | no / 7 of 20 | 2% / no |
+| What it tests | correctness | slow convergence, choice of $K$, limits of the diagonal model | numerical stability |
+
+The first 20 variables mimic clinical measurements (age, BMI, blood pressure, glucose, ...) with physiological limits; the others (up to 50) are generic $\mathcal{N}(0,1)$ biomarkers.
 
 ### Sweep datasets
 
@@ -142,18 +148,20 @@ Run with `src/script/pemc-submit.sh sweep` (16 jobs: 8 versions × 2 sweeps); th
 
 Public datasets, mostly medical, used for the clustering quality (none has missing values in the numeric columns):
 
-| Folder | Dataset | N x D | Source |
-|---|---|---|---|
-| `diabetes130` | Diabetes 130-US hospitals | 101 766 x 11 numeric (of 47) | [UCI 296](https://archive.ics.uci.edu/dataset/296) |
-| `cdc_diabetes` | CDC Diabetes Health Indicators | 253 680 x 21 | [UCI 891](https://archive.ics.uci.edu/dataset/891) |
-| `cardiovascular` | Cardiovascular Disease | 70 000 x 11 | [OpenML 45547](https://www.openml.org/search?type=data&id=45547) |
-| `parkinson` | Parkinsons Telemonitoring | 5 875 x 19 | [UCI 189](https://archive.ics.uci.edu/dataset/189) |
-| `eeg_eye_state` | EEG Eye State | 14 980 x 14 | [UCI 264](https://archive.ics.uci.edu/dataset/264) |
-| `gene_rnaseq` | Gene expression cancer RNA-Seq (TCGA) | 801 x 20 264 (of 20 531: constant columns dropped) | [UCI 401](https://archive.ics.uci.edu/dataset/401) |
-| `heart_failure` | Heart Failure Clinical Records | 299 x 12 | [UCI 519](https://archive.ics.uci.edu/dataset/519) |
-| `cardiotocography` | Cardiotocography | 2 126 x 21 | [UCI 193](https://archive.ics.uci.edu/dataset/193) |
-| `statlog_heart` | Statlog (Heart) | 270 x 13 | [UCI 145](https://archive.ics.uci.edu/dataset/145) |
-| `brainweb` | BrainWeb simulated brain MRI, subject 44 (T1 + ground-truth labels) | 11 862 016 voxels x 1 | [BrainWeb](https://brainweb.bic.mni.mcgill.ca/) |
+| Folder | Dataset | N x D | K | Source |
+|---|---|---|---|---|
+| `diabetes130` | Diabetes 130-US hospitals | 101 766 x 11 numeric (of 47) | 3 | [UCI 296](https://archive.ics.uci.edu/dataset/296) |
+| `cdc_diabetes` | CDC Diabetes Health Indicators | 253 680 x 21 | 2 | [UCI 891](https://archive.ics.uci.edu/dataset/891) |
+| `cardiovascular` | Cardiovascular Disease | 70 000 x 11 | 2 | [OpenML 45547](https://www.openml.org/search?type=data&id=45547) |
+| `parkinson` | Parkinsons Telemonitoring | 5 875 x 19 | 2 (no labels) | [UCI 189](https://archive.ics.uci.edu/dataset/189) |
+| `eeg_eye_state` | EEG Eye State | 14 980 x 14 | 2 | [UCI 264](https://archive.ics.uci.edu/dataset/264) |
+| `gene_rnaseq` | Gene expression cancer RNA-Seq (TCGA) | 801 x 20 264 (of 20 531: constant columns dropped) | 5 | [UCI 401](https://archive.ics.uci.edu/dataset/401) |
+| `heart_failure` | Heart Failure Clinical Records | 299 x 12 | 2 | [UCI 519](https://archive.ics.uci.edu/dataset/519) |
+| `cardiotocography` | Cardiotocography | 2 126 x 21 | 10 | [UCI 193](https://archive.ics.uci.edu/dataset/193) |
+| `statlog_heart` | Statlog (Heart) | 270 x 13 | 2 | [UCI 145](https://archive.ics.uci.edu/dataset/145) |
+| `brainweb` | BrainWeb simulated brain MRI, subject 44 (T1 + ground-truth labels) | 11 862 016 voxels x 1 | 12 | [BrainWeb](https://brainweb.bic.mni.mcgill.ca/) |
+
+$K$ is the number of true classes, used in the runs. `parkinson` has continuous targets, so it has no labels and uses $K = 2$. `gene_rnaseq` runs only with the diagonal model: with $D = 20\,264$ a single full $\Sigma_k$ takes about 3.3 GB (180-520 GB per node in total), and 801 points are far too few to estimate it.
 
 ## Running the experiments
 
@@ -162,9 +170,17 @@ Public datasets, mostly medical, used for the clustering quality (none has missi
 - **How to run:** [doc/exec-cluster.md](doc/exec-cluster.md) (VPN, build, PBS jobs)
 - **Output:** [`results/logs/`](results/logs/): `diagonal/` and `full/` (one subfolder per stage: `sequential/`, `baseline/`, `opt1/`, `opt2/`), `sweep/` (P1), `cluster/` (clustering runs), `pbs/` (PBS stdout/stderr), `stream/` (STREAM bandwidth)
 
+### Measurement methodology
+
+- **Same inputs:** $K$ = number of true classes (except the $K$ sweep), seed 42, one initialization ($R = 1$), tolerance $\varepsilon = 10^{-6}$, at most 200 iterations.
+- **Warm-up:** 3 EM iterations run and discarded before the measured run (same OpenMP regions and `MPI_Allreduce` calls).
+- **Timers:** wall clock (`MPI_Wtime`, `gettimeofday` in `baseline-sequential`); every time is the maximum over the ranks. Main metric: time per iteration $t_{it} = (t_E + t_M + t_{comm})$ / iterations.
+- **Repetitions:** every (version, layout, dataset) is run 3 times; the plots show the median with min-max error bars.
+- **Placement:** every rank gets $T$ cores (`--map-by slot:PE=T --bind-to core`, `OMP_PROC_BIND=close`, `OMP_PLACES=cores`); the four PBS placements `pack`, `scatter`, `pack:excl`, `scatter:excl` are all run.
+
 ### Cluster hardware
 
-All the runs use the HPC3 cluster of the University of Trento (PBS Pro, queue `shortCPUQ`), only on nodes of type `cpu_type=Xeon6252N`.
+All the runs use the HPC3 cluster of the University of Trento (PBS Pro, queue `shortCPUQ`, 6 h per job), only on nodes of type `cpu_type=Xeon6252N`; every job checks the CPU model of its nodes before writing results.
 
 | Item | Value |
 |---|---|
@@ -189,7 +205,7 @@ A small local web page shows how EM works step by step on any dataset of `data/`
 
 ## Plots
 
-Everything is regenerable from the logs. The performance plots P1-P12 (sweeps, speedup, efficiency, strong and weak scaling, placement, ranks vs threads, time breakdown, optimization gain, roofline, load imbalance, speedup vs dataset size) come from the cluster runs, on exclusive nodes only (1-8 cores on 1 node with `pack:excl`, 16 and 32 cores on 2 and 4 nodes with `scatter:excl`) and with the fastest ranks x threads split with at least 2 ranks per node for every core count; the clustering plots C1-C6 (convergence, choice of K with BIC/AIC, PCA, centroids, cluster sizes, full vs diagonal) come from the `baseline-sequential` runs on a range of K.
+Everything is regenerable from the logs. The performance plots P1-P12 (sweeps, speedup, efficiency, strong and weak scaling, placement, ranks vs threads, time breakdown, optimization gain, roofline, load imbalance, speedup vs dataset size) come from the cluster runs, on exclusive nodes (1-8 cores on 1 node with `pack:excl`, 16 and 32 cores on 2 and 4 nodes with `scatter:excl`; the shared placements appear only in P6, which compares the placements). The scaling figures show, for every core count, the fastest ranks x threads split with at least 2 ranks per node; P7 and P11 compare the splits, and the sweeps (P1) use a fixed 1 rank x 8 threads. They use only the datasets whose runs all last at least 1 s, except P1 (sweeps), P5 (weak scaling) and P12 (all datasets, to show the small tables). The clustering plots C1-C6 (convergence, choice of K with BIC/AIC, PCA, centroids, cluster sizes, full vs diagonal) come from the `baseline-sequential` runs, at the true K (K from 2 to 10 in C2).
 
 - **Code:** [`src/plots-generate/`](src/plots-generate/) (performance P1-P12, clustering C1-C6)
 - **How to run:** [exec-cluster.md, Phase 5: Performance Plots](doc/exec-cluster.md#phase-5-performance-plots)
@@ -198,21 +214,22 @@ Everything is regenerable from the logs. The performance plots P1-P12 (sweeps, s
 
 ## Results
 
-Up to 4 nodes (32 cores) of HPC3 (weak scaling up to 2 nodes, 16 cores), exclusive nodes only, fastest split with at least 2 ranks per node for every core count; only the datasets whose runs all last at least 1 s are used (shorter runs are mostly noise). Full analysis in the [report](doc/latex/Group6-Report.pdf), Sections IV-VI.
+Up to 4 nodes (32 cores) of HPC3 (weak scaling up to 2 nodes, 16 cores), exclusive nodes only, fastest split with at least 2 ranks per node for every core count; only the datasets whose runs all last at least 1 s are used (shorter runs are mostly noise), except in "Size decides", which uses all the datasets. Full analysis in the [report](doc/latex/Group6-Report.pdf), Sections IV-VI.
 
-- **Correct:** in all the 14 259 runs the parallel versions reach the same iterations and the same log-likelihood as `baseline-sequential` (relative difference below 1e-8).
-- **All versions scale:** speedup over `baseline-sequential` on 32 cores 27-29x for all three parallel versions (diagonal), 24-25x for `baseline-MPI-OpenMP` and opt2 and about 50x for opt1 (full, synthetic files; 27x on `brainweb`, where D = 1 leaves nothing to block).
-- **Opt1 (computation) wins in the full model:** the blocks of rows make it about 2x faster than `baseline-MPI-OpenMP` at every core count on the synthetic files (1.95-2.1x; 8-13% on `brainweb`), in line with Kwedlo 2023 (1.75-2.75x on 24 cores); in the diagonal model there is nothing to block and the versions are within 8%.
-- **Opt2 (communication) works but barely matters:** with 2 ranks x 4 threads per node the cost of the collectives drops from 0.6 to 0.08 ms (diagonal) and from 6.5 to 0.5 ms (full) per iteration, but the collectives are at most 4% of an iteration: up to 32 cores the time of an iteration is dominated by the local computation, not by the communication.
-- **The split matters for the threads:** `baseline-MPI-OpenMP` and opt2 are fastest with 1 thread per rank; with 4 threads per rank they are up to 1.9x slower on one node (4.0x on 4 nodes) and, already with 2 threads per rank, their ranks become imbalanced (up to 19% median), because of the false sharing of their per-thread buffers. Opt1 changes by at most 8% between the splits. The imbalance depends on the code, not on the memory of the nodes ([results/tables/node-memory.md](results/tables/node-memory.md)).
-- **Size decides:** the public medical tables, except `brainweb`, are too small (runs of at most 0.19 s on 32 cores, `baseline-sequential` is enough); the parallel versions pay off from 0.5 million rows (full) and 2 million rows (diagonal) (synthetic data, `brainweb` MRI).
+- **Correct:** in all the 14 259 runs (7 275 diagonal, 6 984 full) the parallel versions reach the same iterations and the same log-likelihood as `baseline-sequential` (relative difference below 1e-8).
+- **All versions scale:** speedup over `baseline-sequential` on 32 cores 27-29x for all three parallel versions (diagonal, efficiency 0.83-0.91), 24-25x for `baseline-MPI-OpenMP` and opt2 and about 50x for opt1 (full, synthetic files; 27x on `brainweb`, where D = 1 leaves nothing to block). Moving from one to two nodes costs as much as the other doublings: up to 4 nodes the network does not slow down the scaling.
+- **Weak scaling** (`synth_overlap_p`$C$ on $C$ cores, every version against itself on 1 core): efficiency 0.88-0.90 (diagonal) and 0.90-0.91 (full) on 8 cores, and almost the same on 16 cores over 2 nodes (0.87-0.88 and 0.90-0.92).
+- **Opt1 (computation) wins in the full model:** the blocks of rows double the useful GFLOP/s (48-49 against about 25 on the roofline), so opt1 is already 1.7-1.9x faster than `baseline-sequential` on one core and about 2x faster than `baseline-MPI-OpenMP` at every core count on the synthetic files (1.95-2.07x on 32 cores; only 8-13% on `brainweb`), in line with Kwedlo 2023 (1.75-2.75x on 24 cores). In the diagonal model there is nothing to block: the fusion raises the arithmetic intensity from 1.9 to 4.6 FLOP/byte but not the speed, and the versions are within 8%.
+- **Opt2 (communication) works but barely matters:** with 2 ranks x 4 threads per node on 32 cores the cost of the collectives drops from 0.60 to 0.08 ms (diagonal) and from 6.5 to 0.50 ms (full) per iteration, but the collectives are at most 4% of an iteration, so opt2 takes 0.97-1.05x the time of `baseline-MPI-OpenMP`: up to 32 cores the time of an iteration is dominated by the local computation, not by the communication.
+- **The split matters for the threads:** `baseline-MPI-OpenMP` and opt2 are almost always fastest with 1 thread per rank (one exception: opt2 diagonal on `brainweb`, 8 cores); with 2 ranks x 4 threads per node they are 1.3-1.9x slower on one node (1.3-4.0x on 4 nodes) and, with 2 or 4 threads per rank, their slowest rank computes 6-19% (median) more than the average, because of the false sharing of their per-thread buffers (and, in the full model, the Cholesky factorizations done by one thread). Opt1 changes by at most 8% between the splits and its ranks stay within 2.5%. The imbalance depends on the code, not on the memory of the nodes ([results/tables/node-memory.md](results/tables/node-memory.md)).
+- **Size decides:** the public medical tables, except `brainweb`, are too small (runs of at most 0.19 s on 32 cores; below 300 rows 4 nodes are slower than `baseline-sequential`, or at most as fast), so `baseline-sequential` is enough. The more rows, the more cores pay off: from $10^5$ rows 4 nodes become useful, from $10^6$ rows the speedup on 32 cores is close to ideal (25.4-28.9x diagonal, 24.1-26.5x full for `baseline-MPI-OpenMP` and opt2). The parallel versions scale on the synthetic files of 0.5 to 4 million rows and on the 11.9 million voxels of `brainweb`.
 - **Figures:** speedup [diagonal](results/plots/performance/P2-speedup-diagonal.pdf) / [full](results/plots/performance/P2-speedup-full.pdf), gain over `baseline-MPI-OpenMP` [diagonal](results/plots/performance/P9-opt-gain-diagonal.pdf) / [full](results/plots/performance/P9-opt-gain-full.pdf); all the others in [`results/plots/`](results/plots/).
 
 ### Future work
 
 - Combine opt1 and opt2 in one program.
 - A script that reads a dataset (size, correlations, memory needed) and picks diagonal or full covariance (confirmed with the BIC on a sample) and the right version and layout.
-- Lift the memory limit of the full model for large D (shared sums, covariances split among the ranks); distribute the rows by the measured speed of every rank.
+- Make the full model possible for large D, e.g. `gene_rnaseq` (one copy of the sums per rank shared by the threads, covariances and factorizations split among the ranks); distribute the rows by the measured speed of every rank.
 - Move the blocked full-model computation to GPUs; scale to more nodes and larger real data.
 
 ## Documentation

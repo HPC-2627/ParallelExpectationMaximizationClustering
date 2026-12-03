@@ -15,7 +15,7 @@
 - [ ] Presentation
 
 ### Markdown files
-- [ ] Read [`README.md`](../README.md)
+- [X] Read [`README.md`](../README.md)
 - [X] Read [`doc/datasets.md`](../doc/datasets.md)
 - [X] Read [`doc/em-explained.md`](../doc/em-explained.md)
 - [X] Read [`doc/exec-cluster.md`](../doc/exec-cluster.md)
