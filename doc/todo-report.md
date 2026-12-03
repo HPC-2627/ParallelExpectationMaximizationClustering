@@ -12,7 +12,7 @@
 - [X] Read V. Discussion
 - [X] Read VI. Conclusion
 - [X] Read References
-- [ ] Presentation
+- [X] Presentation
 
 ### Markdown files
 - [X] Read [`README.md`](../README.md)

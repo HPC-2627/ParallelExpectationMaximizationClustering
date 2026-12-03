@@ -419,6 +419,40 @@ For every OpenMP loop of the six parallel programs: \textbf{detection, classific
 \takeaway{No unhandled dependence. Confirmed empirically: a race would give random, large differences, we see $<10^{-8}$.}
 \end{frame}
 
+\begin{frame}{Data dependences: summary of the six programs}
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.05}
+\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{llllll}
+\toprule
+\textbf{Memory location} & \textbf{Programs} & \textbf{Loop} & \textbf{Carried?} & \textbf{Dataflow} & \textbf{Removal} \\
+\midrule
+\texttt{logp}, $z$ & \vbase{}, \opttwo{} & rows $i$ & yes & output, anti & privatization: one slice per thread \\
+\texttt{buf} & \optone{} diag. & rows $i$ & yes & output, anti & privatization: local array (stack) \\
+\texttt{Xt}, \texttt{LP}, \texttt{R}, \texttt{Zt} & \optone{} full & blocks & yes & output, anti & privatization: 64-byte aligned slice \\
+\midrule
+\texttt{ll} & all & rows / blocks & yes & flow & \texttt{reduction(+:ll)}; \texttt{MPI\_Allreduce} \\
+\texttt{acc} ($N_k$, $S$, $Q$) & all & rows / blocks & yes & flow & \texttt{reduction(+:acc[:len])}; \texttt{MPI\_Allreduce} \\
+\texttt{nk}, \texttt{s1}, \texttt{s2} & \optone{} full & rows of a block & yes & flow & \texttt{omp simd reduction} \\
+\texttt{bad} & \optone{} full & clusters $k$ & yes & output & \texttt{reduction(max:bad)} \\
+\midrule
+$r$ & \vbase{}, \opttwo{} & E-step $\to$ M-step & no & flow & between two loops: join of the \texttt{parallel for} \\
+cluster terms, $L_k$ & \optone{} & clusters $\to$ rows & no & flow & between two loops: barrier of the \texttt{omp for} \\
+\midrule
+$z$, \texttt{Zt} & full & components $a$ & yes & flow & \alert{not removable} (forward substitution) \\
+$L_k$ & \optone{} full & elements $(i,j)$ & yes & flow & \alert{not removable} (Cholesky) \\
+$\pi,\mu,\sigma^2$ / $\Sigma$ & all & EM iterations $t$ & yes & flow & \alert{not removable} (recurrence) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+
+\medskip
+\raggedright
+Classification of Chandra et al.; full tables, with the source lines, in the backup slides and in the report (Tables~II--VII).
+\end{frame}
+
 % =====================================================================
 \section{Experimental setup}
 
@@ -913,7 +947,7 @@ $\mu_k\leftarrow K$ distinct rows of $X$; $\pi_k\leftarrow 1/K$; $\Sigma_k\lefta
   $\mathcal{L}\leftarrow 0$\;
   \For{$i\leftarrow 1$ \KwTo $N$}{
     \For{$k\leftarrow 1$ \KwTo $K$}{
-      solve $L_kz=x_i-\mu_k$ by forward substitution \tcp*{$D^2/2$ operations}
+      solve $L_kz=x_i-\mu_k$ by forward substitution \tcp*{$\approx D^2$ FLOPs}
       $v_k\leftarrow c_k-\tfrac12\|z\|^2$ \tcp*{$\|z\|^2$ = Mahalanobis distance}
     }
     $m\leftarrow\texttt{log\_sum\_exp}(v)$; $\mathcal{L}\leftarrow\mathcal{L}+m$; $r_{ik}\leftarrow e^{v_k-m}$ for all $k$\;
@@ -950,17 +984,18 @@ $\mu_k\leftarrow K$ distinct rows of $X$; $\pi_k\leftarrow 1/K$; $\Sigma_k\lefta
 
 \KwIn{file of $X$, $K$, seed, $\varepsilon$, $T_{\max}$; rank $p$ of $P$, $T$ threads per rank}
 \KwOut{$\pi,\mu,\sigma^2$ and $\mathcal{L}$ (on every rank); labels (on rank 0)}
-\tcp{Data: each rank reads only its rows}
+\tcp{Data: each rank reads only its own rows}
 read the block $X_p$ ($n_p\approx N/P$ contiguous rows) \tcp*{no scatter, nobody holds all $X$}
 \tcp{Initialization: all the ranks must start from the same $K$ rows}
-compute the $K$ seeded indices \tcp*{same indices on every rank}
+compute the $K$ indices from the seed \tcp*{same indices on every rank}
 copy the chosen rows that are in $X_p$; zeros for the others\;
-\texttt{MPI\_Allreduce}(IN\_PLACE, rows, $KD$, SUM) \tcp*{sum of zeros + rows: everyone has all}
+\texttt{MPI\_Allreduce}(IN\_PLACE, rows, $KD$, SUM) \tcp*{sum of zeros and rows: everyone has all}
 $\pi_k\leftarrow 1/K$; $\sigma^2_{kd}\leftarrow 1$; $\mathcal{L}_{\mathrm{prev}}\leftarrow-\infty$\;
 \For{$t\leftarrow 1$ \KwTo $T_{\max}$}{
   \tcp{E-step on the local rows}
   $c_k$, $\mathrm{iv}_{kd}$ \tcp*{master thread; every rank computes them}
-  \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)} \tcp*{rows split among threads}
+  $\ell\leftarrow 0$\;
+  \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)} \tcp*{rows split among the threads}
   \For{$i\in X_p$}{
     $v_k$ in the thread's slice of one shared array \tcp*{neighbouring slices can share a cache line}
     $m\leftarrow\texttt{log\_sum\_exp}(v)$; $\ell\mathrel{+}=m$; $r_{ik}\leftarrow e^{v_k-m}$\;
@@ -969,6 +1004,7 @@ $\pi_k\leftarrow 1/K$; $\sigma^2_{kd}\leftarrow 1$; $\mathcal{L}_{\mathrm{prev}}
   \texttt{MPI\_Allreduce}($\ell$, $\mathcal{L}$, 1, SUM) \tcp*{every rank gets the same $\mathcal{L}$}
   \lIf{$|\mathcal{L}-\mathcal{L}_{\mathrm{prev}}|\le\varepsilon|\mathcal{L}|$}{\textbf{break} \tcp*[f]{all the ranks stop together}}
   \tcp{M-step on the local rows: second pass over $X_p$ and $r$, a private copy of acc per thread}
+  acc $\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:acc[0:$K{+}2KD$])}\;
   \For{$i\in X_p$}{
     acc $=[N_k\,|\,S\,|\,Q]\mathrel{+}=[r_{ik}\,|\,r_{ik}x_{id}\,|\,r_{ik}x_{id}^2]$ for all $k,d$\;
@@ -1001,7 +1037,8 @@ $\pi_k\leftarrow 1/K$; $\sigma^2_{kd}\leftarrow 1$; $\mathcal{L}_{\mathrm{prev}}
 read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarrow I$)\;
 \For{$t\leftarrow 1$ \KwTo $T_{\max}$}{
   \tcp{E-step}
-  Cholesky of the $K$ matrices $\Sigma_k$ and $c_k$ \tcp*{master thread, $KD^3/6$, on every rank}
+  Cholesky of the $K$ matrices $\Sigma_k$ and $c_k$ \tcp*{master thread, on every rank: $KD^3/6$, does not scale with $N$ or $P$}
+  $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)}\;
   \For{$i\in X_p$}{
     forward substitution for every $k$ \tcp*{$v$, $z$: thread slices of shared arrays}
@@ -1010,16 +1047,17 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
   \texttt{MPI\_Allreduce}($\ell$, $\mathcal{L}$, 1, SUM)\;
   \lIf{$|\mathcal{L}-\mathcal{L}_{\mathrm{prev}}|\le\varepsilon|\mathcal{L}|$}{\textbf{break}}
   \tcp{M-step}
+  acc $\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:acc[0:$K{+}KD{+}KD^2$])}\;
   \For{$i\in X_p$}{
     acc $=[N_k\,|\,S\,|\,Q]\mathrel{+}=[r_{ik}\,|\,r_{ik}x_{ia}\,|\,r_{ik}x_{ia}x_{ib}]$ for all $k$, $a$, $b\le a$\;
   }
   \texttt{MPI\_Allreduce}(IN\_PLACE, acc, $K+KD+KD^2$, SUM) \tcp*{$O(KD^2)$: grows with $D^2$}
-  update $\pi,\mu,\Sigma$ from acc as in Algorithm~\ref{alg:seq-full}\;
+  update $\pi,\mu,\Sigma$ from acc as in Algorithm~\ref{alg:seq-full} \tcp*{every rank: no broadcast}
   $\mathcal{L}_{\mathrm{prev}}\leftarrow\mathcal{L}$\;
 }
 \lIf{$T_{\max}$ reached}{repeat the E-step and its \texttt{MPI\_Allreduce}}
-\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0)\;
+\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0) \tcp*{only for the evaluation, not timed}
 \caption{\vbase{}, full model (rank $p$)}
 \label{alg:base-full}
 \end{algorithm}
@@ -1043,15 +1081,15 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
   acc $\leftarrow 0$; $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel reduction(+:$\ell$, acc[0:$K{+}2KD$])} \tcp*{ONE region per iteration}
   \Begin{
-    \texttt{\#pragma omp for}: $c_k$, $\mathrm{iv}_{kd}$ \tcp*{cluster terms split among the threads}
     \texttt{double buf[$K$]} \tcp*{on the thread's own stack: no false sharing}
+    \texttt{\#pragma omp for}: $c_k$, $\mathrm{iv}_{kd}$ \tcp*{cluster terms split among the threads}
     \texttt{\#pragma omp for schedule(static)}\;
     \For(\tcp*[f]{E-step and M-step in ONE pass over $X_p$}){$i\in X_p$}{
       $\mathrm{buf}_k\leftarrow c_k-\tfrac12\sum_d(x_{id}-\mu_{kd})^2\,\mathrm{iv}_{kd}$ for all $k$\;
       $m\leftarrow\texttt{log\_sum\_exp}(\mathrm{buf})$; $\ell\mathrel{+}=m$\;
       label$_i\leftarrow\arg\max_k\mathrm{buf}_k$ \tcp*{labels kept: no need for $r$ at the end}
       \For{$k\leftarrow 1$ \KwTo $K$}{
-        $r\leftarrow e^{\mathrm{buf}_k-m}$ \tcp*{used at once, never stored}
+        $r\leftarrow e^{\mathrm{buf}_k-m}$ \tcp*{used at once: no matrix $r$}
         $N_k\mathrel{+}=r$; $S_{kd}\mathrel{+}=r\,x_{id}$; $Q_{kd}\mathrel{+}=r\,x_{id}^2$ for all $d$\;
       }
     }
@@ -1060,11 +1098,11 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
   \texttt{MPI\_Allreduce}($\ell$, $\mathcal{L}$, 1, SUM)\;
   \lIf{$|\mathcal{L}-\mathcal{L}_{\mathrm{prev}}|\le\varepsilon|\mathcal{L}|$}{\textbf{break} \tcp*[f]{the sums of this pass are discarded}}
   \texttt{MPI\_Allreduce}(IN\_PLACE, acc, $K+2KD$, SUM)\;
-  update $\pi,\mu,\sigma^2$ on every rank\;
+  update $\pi,\mu,\sigma^2$ from acc as in Algorithm~\ref{alg:seq-diag} \tcp*{every rank: no broadcast}
   $\mathcal{L}_{\mathrm{prev}}\leftarrow\mathcal{L}$\;
 }
 \lIf{$T_{\max}$ reached}{one more fused pass and its \texttt{MPI\_Allreduce}($\ell$)}
-\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0)\;
+\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0) \tcp*{only for the evaluation, not timed}
 \caption{Optimization 1 MPI+OpenMP, diagonal model (rank $p$)}
 \label{alg:opt1-diag}
 \end{algorithm}
@@ -1080,17 +1118,20 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
 \footnotesize
 \DontPrintSemicolon
 \SetAlgoLined
+
 \KwIn{file of $X$, $K$, seed, $\varepsilon$, $T_{\max}$; rank $p$ of $P$, $T$ threads per rank}
 \KwOut{$\pi,\mu,\sigma^2$ and $\mathcal{L}$ (on every rank); labels (on rank 0)}
 read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
 \For{$t\leftarrow 1$ \KwTo $T_{\max}$}{
   \tcp{E-step on the local rows: as in \vbase{}}
   $c_k$, $\mathrm{iv}_{kd}$ \tcp*{master thread; every rank computes them}
+  $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)}\;
   \For{$i\in X_p$}{
     $v_k$ in the thread's slice of one shared array; $m\leftarrow\texttt{log\_sum\_exp}(v)$; $\ell\mathrel{+}=m$; $r_{ik}\leftarrow e^{v_k-m}$\;
   }
   \tcp{M-step sums on the local rows: as in \vbase{}, but BEFORE the test}
+  acc $\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:acc[0:$K{+}2KD$])}\;
   \For{$i\in X_p$}{
     acc $=[N_k\,|\,S\,|\,Q]\mathrel{+}=[r_{ik}\,|\,r_{ik}x_{id}\,|\,r_{ik}x_{id}^2]$ for all $k,d$\;
@@ -1128,13 +1169,13 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
   acc $\leftarrow 0$; $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel reduction(+:$\ell$, acc[0:$K{+}KD{+}KD^2$])} \tcp*{ONE region per iteration}
   \Begin{
-    \texttt{\#pragma omp for}: Cholesky $\Sigma_k=L_kL_k^\top$ and $c_k$ \tcp*{one cluster per thread, not the master alone}
     $X^\top_{\mathcal{I}}, Z, \mathrm{LP}, R\leftarrow$ my slice of the buffers \tcp*{64-byte aligned: no false sharing}
+    \texttt{\#pragma omp for}: Cholesky $\Sigma_k=L_kL_k^\top$ and $c_k$ \tcp*{clusters split among the threads, not the master alone}
     \texttt{\#pragma omp for schedule(static)}\;
     \For(\tcp*[f]{E-step and M-step in ONE pass over $X_p$}){each block $\mathcal{I}$ of $B$ rows of $X_p$}{
       $X^\top_{\mathcal{I}}\leftarrow$ rows of $\mathcal{I}$, transposed ($D\times B$) \tcp*{component $a$ of the $B$ rows contiguous}
       \For{$k\leftarrow 1$ \KwTo $K$}{
-        \For{each tile of 8 rows of $\mathcal{I}$}{
+        \For{each group of 8 rows of $\mathcal{I}$}{
           solve $L_kz=x_i-\mu_k$ for the 8 rows together \tcp*{8 independent chains in SIMD}
           $\mathrm{LP}_{ik}\leftarrow c_k-\tfrac12\|z\|^2$\;
         }
@@ -1157,7 +1198,7 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
   $\mathcal{L}_{\mathrm{prev}}\leftarrow\mathcal{L}$\;
 }
 \lIf{$T_{\max}$ reached}{one more fused pass and its \texttt{MPI\_Allreduce}($\ell$)}
-\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0)\;
+\texttt{MPI\_Gatherv}(labels of $X_p$, rank 0) \tcp*{only for the evaluation, not timed}
 \caption{Optimization 1 MPI+OpenMP, full model (rank $p$)}
 \label{alg:opt1-full}
 \end{algorithm}
@@ -1173,6 +1214,7 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
 \footnotesize
 \DontPrintSemicolon
 \SetAlgoLined
+
 \KwIn{file of $X$, $K$, seed, $\varepsilon$, $T_{\max}$; rank $p$ of $P$, $T$ threads per rank}
 \KwOut{$\pi,\mu,\Sigma$ and $\mathcal{L}$ (on every rank); labels (on rank 0)}
 read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarrow I$)\;
@@ -1197,6 +1239,189 @@ $M\leftarrow K+KD+KD(D+1)/2+1$ \tcp*{size of the communication buffer cbuf}
 \end{algorithm}
 \end{minipage}
 \end{adjustbox}
+\end{frame}
+
+% Data dependence tables, the same as Tables II-VII of the report
+\begin{frame}{Backup: data dependences of \texttt{PEMC-baseline-MPI-OpenMP-diagonal.c}}
+\centering
+\begin{adjustbox}{max width=\textwidth, max totalheight=0.82\textheight}
+\scriptsize\setlength{\tabcolsep}{3pt}%
+\begin{tabular}{lrllrllllp{0.55\textwidth}}
+\toprule
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{E-step loop over the local rows $i$, line 157: \texttt{omp parallel for reduction(+:ll)}}} \\
+\texttt{logp} & 173 & $i$ & write & 177 & $i$ & read & no & flow & none (same iteration) \\
+\texttt{logp} & 173 & $i$ & write & 173 & $i+1$ & write & yes & output & privatization: one slice per thread (l.~161) \\
+\texttt{logp} & 181 & $i$ & read & 173 & $i+1$ & write & yes & anti & privatization: one slice per thread (l.~161) \\
+\texttt{ll} & 178 & $i$ & read/write & 178 & $i+1$ & read/write & yes & flow & \texttt{reduction(+:ll)} (l.~157); between the ranks \texttt{MPI\_Allreduce} (l.~292) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{M-step loop over the local rows $i$, line 206: \texttt{omp parallel for reduction(+:acc[:len])}}} \\
+$r$ & 181 & $i$ & write & 213 & $i$ & read & no & flow & between two loops: written in the E-step loop (l.~157), read in the M-step loop; all the threads join at the end of the first \texttt{parallel for} \\
+\texttt{acc} ($N_k$, $S$, $Q$) & 214--221 & $i$ & read/write & 214--221 & $i+1$ & read/write & yes & flow & array reduction \texttt{reduction(+:acc[:len])} (l.~206); between the ranks \texttt{MPI\_Allreduce} (l.~330) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{EM loop over the iterations $t$, line 311 (not parallel)}} \\
+$\pi,\mu,\sigma^2$ & 332 & $t$ & write & 288 & $t+1$ & read & yes & flow & not removable (recurrence): the parallelism is inside one iteration \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{frame}
+
+\begin{frame}{Backup: data dependences of \texttt{PEMC-opt1-MPI-OpenMP-diagonal.c}}
+\centering
+\begin{adjustbox}{max width=\textwidth, max totalheight=0.82\textheight}
+\scriptsize\setlength{\tabcolsep}{3pt}%
+\begin{tabular}{lrllrllllp{0.55\textwidth}}
+\toprule
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{Parallel region, line 145: \texttt{omp parallel reduction(+:ll) reduction(+:acc[:len])}; first loop over the clusters $k$, line 153 (\texttt{omp for})}} \\
+\texttt{inv\_var}, \texttt{c} & 160, 163 & $k$ & write & 182, 184 & any & read & no & flow & between two loops: implicit barrier at the end of the \texttt{omp for} (l.~153) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{Second loop, over the local rows $i$, line 168 (\texttt{omp for}): fused E-step and M-step}} \\
+\texttt{buf} & 184 & $i$ & write & 188 & $i$ & read & no & flow & none (same iteration) \\
+\texttt{buf} & 184 & $i$ & write & 184 & $i+1$ & write & yes & output & privatization: \texttt{buf} is a local array of each thread (l.~149) \\
+\texttt{buf} & 193 & $i$ & read/write & 184 & $i+1$ & write & yes & anti & privatization (l.~149) \\
+\texttt{ll} & 189 & $i$ & read/write & 189 & $i+1$ & read/write & yes & flow & \texttt{reduction(+:ll)} (l.~145); between the ranks \texttt{MPI\_Allreduce} (l.~281) \\
+\texttt{acc} ($N_k$, $S$, $Q$) & 203--210 & $i$ & read/write & 203--210 & $i+1$ & read/write & yes & flow & array reduction \texttt{reduction(+:acc[:len])} (l.~145); between the ranks \texttt{MPI\_Allreduce} (l.~316) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{EM loop over the iterations $t$, line 299 (not parallel)}} \\
+$\pi,\mu,\sigma^2$ & 318 & $t$ & write & 277 & $t+1$ & read & yes & flow & not removable (recurrence): the parallelism is inside one iteration \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{frame}
+
+\begin{frame}{Backup: data dependences of \texttt{PEMC-opt2-MPI-OpenMP-diagonal.c}}
+\centering
+\begin{adjustbox}{max width=\textwidth, max totalheight=0.82\textheight}
+\scriptsize\setlength{\tabcolsep}{3pt}%
+\begin{tabular}{lrllrllllp{0.55\textwidth}}
+\toprule
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{E-step loop over the local rows $i$, line 169: \texttt{omp parallel for reduction(+:ll)}}} \\
+\texttt{logp} & 185 & $i$ & write & 189 & $i$ & read & no & flow & none (same iteration) \\
+\texttt{logp} & 185 & $i$ & write & 185 & $i+1$ & write & yes & output & privatization: one slice per thread (l.~173) \\
+\texttt{logp} & 193 & $i$ & read & 185 & $i+1$ & write & yes & anti & privatization: one slice per thread (l.~173) \\
+\texttt{ll} & 190 & $i$ & read/write & 190 & $i+1$ & read/write & yes & flow & \texttt{reduction(+:ll)} (l.~169); between the ranks: written in the last slot of \texttt{acc} (l.~333), same \texttt{MPI\_Allreduce} as the sums (l.~335) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{M-step loop over the local rows $i$, line 219: \texttt{omp parallel for reduction(+:acc[:len])}}} \\
+$r$ & 193 & $i$ & write & 226 & $i$ & read & no & flow & between two loops: written in the E-step loop (l.~169), read in the M-step loop; all the threads join at the end of the first \texttt{parallel for} \\
+\texttt{acc} ($N_k$, $S$, $Q$) & 227--234 & $i$ & read/write & 227--234 & $i+1$ & read/write & yes & flow & array reduction \texttt{reduction(+:acc[:len])} (l.~219); between the ranks \texttt{MPI\_Allreduce} (l.~335) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{EM loop over the iterations $t$, line 355 (not parallel)}} \\
+$\pi,\mu,\sigma^2$ & 373 & $t$ & write & 330 & $t+1$ & read & yes & flow & not removable (recurrence): the parallelism is inside one iteration \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+
+\smallskip
+{\scriptsize The loops are those of \vbase{} (previous diagonal table); only the reduction between the ranks changes.}
+\end{frame}
+
+\begin{frame}{Backup: data dependences of \texttt{PEMC-baseline-MPI-OpenMP-full.c}}
+\centering
+\begin{adjustbox}{max width=\textwidth, max totalheight=0.82\textheight}
+\scriptsize\setlength{\tabcolsep}{3pt}%
+\begin{tabular}{lrllrllllp{0.55\textwidth}}
+\toprule
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{E-step loop over the local rows $i$, line 165: \texttt{omp parallel for reduction(+:ll)}}} \\
+\texttt{z} & 186 & $a$ & write & 184 & $a'>a$ & read & yes & flow & carried by the loop over $a$ (l.~179): not removable (forward substitution); the loop over $a$ stays sequential inside one row \\
+\texttt{z} & 186 & $i$ & write & 186 & $i+1$ & write & yes & output & privatization: one slice per thread (l.~171) \\
+\texttt{z} & 184 & $i$ & read & 186 & $i+1$ & write & yes & anti & privatization: one slice per thread (l.~171) \\
+\texttt{logp} & 189 & $i$ & write & 193 & $i$ & read & no & flow & none (same iteration) \\
+\texttt{logp} & 189 & $i$ & write & 189 & $i+1$ & write & yes & output & privatization: one slice per thread (l.~170) \\
+\texttt{logp} & 197 & $i$ & read & 189 & $i+1$ & write & yes & anti & privatization: one slice per thread (l.~170) \\
+\texttt{ll} & 194 & $i$ & read/write & 194 & $i+1$ & read/write & yes & flow & \texttt{reduction(+:ll)} (l.~165); between the ranks \texttt{MPI\_Allreduce} (l.~318) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{M-step loop over the local rows $i$, line 222: \texttt{omp parallel for reduction(+:acc[:len])}}} \\
+$r$ & 197 & $i$ & write & 229 & $i$ & read & no & flow & between two loops: written in the E-step loop (l.~165), read in the M-step loop; all the threads join at the end of the first \texttt{parallel for} \\
+\texttt{acc} ($N_k$, $S$, tril $Q$) & 230--239 & $i$ & read/write & 230--239 & $i+1$ & read/write & yes & flow & array reduction \texttt{reduction(+:acc[:len])} (l.~222); between the ranks \texttt{MPI\_Allreduce} (l.~356) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{EM loop over the iterations $t$, line 337 (not parallel)}} \\
+$\pi,\mu,\Sigma$ & 358 & $t$ & write & 314 & $t+1$ & read & yes & flow & not removable (recurrence): the parallelism is inside one iteration \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{frame}
+
+\begin{frame}{Backup: data dependences of \texttt{PEMC-opt1-MPI-OpenMP-full.c}}
+\centering
+\begin{adjustbox}{max width=\textwidth, max totalheight=0.82\textheight}
+\scriptsize\setlength{\tabcolsep}{3pt}%
+\begin{tabular}{lrllrllllp{0.55\textwidth}}
+\toprule
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{Parallel region, line 404: \texttt{omp parallel reduction(+:ll) reduction(+:acc[:len])}; first loop over the clusters $k$, line 415 (\texttt{omp for reduction(max:bad)})}} \\
+$L_k$ & 176, 179$^\dagger$ & $(i,j)$ & write & 169$^\dagger$ & later & read & yes & flow & carried by the loops over the elements of $L_k$ ($^\dagger$lines of \texttt{src/common/gmm.c}), inside one iteration $k$: not removable (Cholesky recurrence); every $k$ is done by one thread, which writes only its own $L_k$ \\
+\texttt{bad} & 420 & $k$ & write & 420 & $k'>k$ & write & yes & output & \texttt{reduction(max:bad)} (l.~415) \\
+$L_k$, \texttt{c} & 418--419 & $k$ & write & 440--441 & any & read & no & flow & between two loops: implicit barrier at the end of the \texttt{omp for} (l.~415) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{Second loop, over the blocks of $B$ rows, line 431 (\texttt{omp for}): fused and blocked E-step and M-step}} \\
+\texttt{Xt} & 230 & blk & write & 230 & blk$+1$ & write & yes & output & privatization: one 64-byte aligned slice per thread (l.~407) \\
+\texttt{LP} & 287 & blk & write & 301 & blk & read & no & flow & none (same iteration) \\
+\texttt{LP} & 306 & blk & read/write & 287 & blk$+1$ & write & yes & anti & privatization (l.~407) \\
+\texttt{R} & 312 & blk & write & 312 & blk$+1$ & write & yes & output & privatization (l.~407) \\
+\texttt{R} & 334, 346 & blk & read & 312 & blk$+1$ & write & yes & anti & privatization (l.~407) \\
+\texttt{Zt} as \texttt{RX} & 347 & blk & write & 265 & blk$+1$ & write & yes & output & privatization (l.~407); \texttt{Zt} is reused as the scratch buffer \texttt{RX} of the M-step sums (l.~444) \\
+\texttt{Zt} as \texttt{RX} & 364 & blk & read & 265 & blk$+1$ & write & yes & anti & privatization (l.~407) \\
+\texttt{Zt} & 265 & $a$ & write & 258 & $a'>a$ & read & yes & flow & carried by the loop over $a$ (l.~245): not removable (forward substitution); the 8 rows of a group are independent: SIMD over the rows (l.~256) \\
+\texttt{ll} & 302 & blk & read/write & 302 & blk$+1$ & read/write & yes & flow & \texttt{reduction(+:ll)} (l.~404); between the ranks \texttt{MPI\_Allreduce} (l.~526); the kernel gets the address of the private copy \\
+\texttt{nk}, \texttt{s1}, \texttt{s2} & 334--364 & $i$ & read/write & 334--364 & $i+1$ & read/write & yes & flow & carried by the loops over the rows of the block: \texttt{omp simd reduction(+:...)} (l.~332, 343, 362) \\
+\texttt{acc} ($N_k$, $S$, tril $Q$) & 335--365 & blk & read/write & 335--365 & blk$+1$ & read/write & yes & flow & array reduction \texttt{reduction(+:acc[:len])} (l.~404); between the ranks \texttt{MPI\_Allreduce} (l.~561) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{EM loop over the iterations $t$, line 544 (not parallel)}} \\
+$\pi,\mu,\Sigma$ & 563 & $t$ & write & 522 & $t+1$ & read & yes & flow & not removable (recurrence): the parallelism is inside one iteration \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{frame}
+
+\begin{frame}{Backup: data dependences of \texttt{PEMC-opt2-MPI-OpenMP-full.c}}
+\centering
+\begin{adjustbox}{max width=\textwidth, max totalheight=0.82\textheight}
+\scriptsize\setlength{\tabcolsep}{3pt}%
+\begin{tabular}{lrllrllllp{0.55\textwidth}}
+\toprule
+\textbf{Memory} & \multicolumn{3}{c}{\textbf{Earlier Statement}} & \multicolumn{3}{c}{\textbf{Later Statement}} & \textbf{Loop-} & \textbf{Kind of} & \textbf{Removal} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+\textbf{Location} & Line & Iteration & Access & Line & Iteration & Access & \textbf{carried?} & \textbf{Dataflow} & \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{E-step loop over the local rows $i$, line 210: \texttt{omp parallel for reduction(+:ll)}}} \\
+\texttt{z} & 231 & $a$ & write & 229 & $a'>a$ & read & yes & flow & carried by the loop over $a$ (l.~224): not removable (forward substitution); the loop over $a$ stays sequential inside one row \\
+\texttt{z} & 231 & $i$ & write & 231 & $i+1$ & write & yes & output & privatization: one slice per thread (l.~216) \\
+\texttt{z} & 229 & $i$ & read & 231 & $i+1$ & write & yes & anti & privatization: one slice per thread (l.~216) \\
+\texttt{logp} & 234 & $i$ & write & 238 & $i$ & read & no & flow & none (same iteration) \\
+\texttt{logp} & 234 & $i$ & write & 234 & $i+1$ & write & yes & output & privatization: one slice per thread (l.~215) \\
+\texttt{logp} & 242 & $i$ & read & 234 & $i+1$ & write & yes & anti & privatization: one slice per thread (l.~215) \\
+\texttt{ll} & 239 & $i$ & read/write & 239 & $i+1$ & read/write & yes & flow & \texttt{reduction(+:ll)} (l.~210); between the ranks: packed with the sums (l.~440), one \texttt{MPI\_Allreduce} (l.~441) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{M-step loop over the local rows $i$, line 267: \texttt{omp parallel for reduction(+:acc[:len])}}} \\
+$r$ & 242 & $i$ & write & 274 & $i$ & read & no & flow & between two loops: written in the E-step loop (l.~210), read in the M-step loop; all the threads join at the end of the first \texttt{parallel for} \\
+\texttt{acc} ($N_k$, $S$, tril $Q$) & 275--284 & $i$ & read/write & 275--284 & $i+1$ & read/write & yes & flow & array reduction \texttt{reduction(+:acc[:len])} (l.~267); between the ranks: lower triangle packed (l.~440), one \texttt{MPI\_Allreduce} (l.~441) \\
+\midrule
+\multicolumn{10}{p{1.25\textwidth}}{\emph{EM loop over the iterations $t$, line 462 (not parallel)}} \\
+$\pi,\mu,\Sigma$ & 480 & $t$ & write & 436 & $t+1$ & read & yes & flow & not removable (recurrence): the parallelism is inside one iteration \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+
+\smallskip
+{\scriptsize The loops are those of \vbase{} (previous full table); only the reduction between the ranks changes.}
 \end{frame}
 
 \begin{frame}{Backup: why false sharing in \vbase{}?}

@@ -103,8 +103,6 @@ Run all the versions (`src/diagonal/PEMC-baseline-sequential-diagonal.c`, `src/d
 - [X] IMPORTANT --> TODO: check if all link, references, papers and content correspondign with implementation and  C code (2026-11-24: algorithms, buffer sizes and the line numbers of the 6 dependence tables match the C code; all citations, refs, figures and repository links resolve; paper sections and numbers match the PDFs; run counts and correctness maxima recomputed from the logs; fixed: nodes used 40 -> 49, one quotation)
 
 ## Nice to have
-- [ ] Segmentation map visualization on a medical image dataset
-- [ ] Interactive visualization for the presentation
 - [X] Report: subsection "Validation of the clustering" (end of Experimental Setup & Dataset, `\label{sec:validation}`, TODOs in red): insert ALL the plots C1-C6 of `results/plots/cluster/`, one or two sentences each, at most about one page; do not spend much time on it (HPC project: it only shows that the fast code gives a correct clustering)
   - C1 convergence: iterations change with dataset and model, so the metric is t_it
   - C2 choose K: the control synth_clean_p01 finds the true K = 4
