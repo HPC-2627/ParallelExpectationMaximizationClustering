@@ -3,18 +3,19 @@
 \subsection{Foster's Design Strategy}
 The parallel design follows Foster's methodology~\cite[Ch.~2]{foster}, in four stages: partitioning, communication, agglomeration and mapping. The MPI-OpenMP hybrid baseline is the same for the two models. Only the cost per point and the size of the sums change (Table~\ref{tab:models}).
 \begin{itemize}
-\item \emph{Partitioning.} EM is data parallel~\cite{sanderson,lee2020,kwedlo}. In the E-step every point is processed independently, and the M-step is a sum over the points. The natural task is therefore one row of $X$. The parameters ($\pi_k$, $\mu_k$, $\sigma^2_k$ or $\Sigma_k$) are small and do not depend on the number of points $N$, that is, on the number of rows of $X$.
-\item \emph{Communication.} At every iteration only two pieces of global information are needed. The first is the log-likelihood $\mathcal{L}$, for the convergence test. The second is the set of M-step sums: $N_k$, $\sum_i r_{ik}x_i$ and $\sum_i r_{ik}x_i^2$, or $\sum_i r_{ik}x_ix_i^\top$ in the full model. They are global sums, so a reduction is enough.
+\item \emph{Partitioning.} EM is data parallel~\cite{sanderson,lee2020,kwedlo}. In the E-step every point is processed independently, and the M-step is a sum over the points. The natural task is therefore one row of $X$. The parameters ($\pi_k$, $\mu_k$, $\sigma^2_k$ or $\Sigma_k$) are small and do not depend on the number of points $N$, that is, on the number of rows of $X$. Two other partitionings were considered and rejected. \emph{By clusters}: every rank owns $K/P$ components. In the E-step, however, the responsibilities $r_{ik}$ of a row are normalized over all the $K$ components (\texttt{log\_sum\_exp}). Every row would therefore need a reduction across the ranks, that is $O(N)$ values exchanged per iteration instead of $O(KD)$, and at most $K$ ranks could be used ($K\le 6$ on our datasets). \emph{By variables}: every rank owns $D/P$ columns. The log-density of every pair $(i,k)$ then becomes a sum across the ranks, which means $O(NK)$ values per iteration. In the full model the forward substitution would also need communication at every step. With the row partitioning, instead, the communication does not depend on $N$, and the number of ranks is limited only by $N$.
+\item \emph{Communication.} At every iteration only two pieces of global information are needed: the log-likelihood $\mathcal{L}$, for the convergence test, and the M-step sums ($N_k$, $\sum_i r_{ik}x_i$, and $\sum_i r_{ik}x_i^2$ or $\sum_i r_{ik}x_ix_i^\top$). Both are global sums, so a reduction is enough (Section~\ref{sec:comm}).
 \item \emph{Agglomeration.} Let $P$ be the number of MPI ranks. The $N$ rows are grouped in $P$ contiguous blocks, one per rank (row-block partitioning); rank $p$ receives the block $X_p$, of $n_p\approx N/P$ rows. Inside a rank, the rows are split in contiguous chunks, one per OpenMP thread. The schedule is static, because every row has the same cost. Every rank reads only its own block from the file. Nobody holds the whole dataset, and no data is distributed with a scatter.
-\item \emph{Mapping.} Every rank holds a copy of the parameters. After the reduction all the ranks have the same sums, so each of them computes the same new parameters by itself, without a broadcast. It is a small computation: $O(KD)$ in the diagonal model and $O(KD^2)$ in the full one, with $K$ clusters and $D$ variables. In the full model every rank also factorizes, at every iteration, the $K$ matrices $\Sigma_k$ with Cholesky, in about $KD^3/6$ operations. In te hybrid baseline this cost is not split among ranks and threads, but it stays small compared with the work on the rows as long as every rank has many more rows than variables.
+\item \emph{Mapping.} Each block $X_p$ is assigned to one MPI rank, and each rank runs $T$ OpenMP threads, one per core, so $P\cdot T$ cores are used. The static schedule fixes, before the loop starts, which rows each thread processes, so no work is moved at run time. How the ranks are placed on the nodes is chosen by PBS (Section~\ref{sec:hw}). The parameters are not mapped to a single owner: every rank holds a copy. After the reduction all the ranks have the same sums, so each of them computes the same new parameters by itself, without a broadcast. This repeated update is small: $O(KD)$ in the diagonal model and $O(KD^2)$ in the full one, with $K$ clusters and $D$ variables. In the full model every rank also factorizes the $K$ matrices $\Sigma_k$ with Cholesky at every iteration, in about $KD^3/6$ operations. In the hybrid baseline this cost is not split among ranks and threads. It stays small compared with the work on the rows, about $n_pKD^2$, as long as $n_p\gg D/6$, which holds on all our datasets.
 \end{itemize}
 
 Inside a rank, the loops over the local rows of the E-step and of the M-step are \texttt{omp parallel for} loops. $\mathcal{L}$ is a scalar reduction. The M-step sums are an array reduction: every thread accumulates in a private copy, and the copies are added at the end of the loop. It is the same scheme as the per-thread accumulators of~\cite[Eq.~(9)--(14)]{sanderson}. MPI is called only outside the parallel regions (\texttt{MPI\_THREAD\_FUNNELED}). \vbase{} stores the matrix of the responsibilities of the local rows ($n_p\times K$) and makes two passes over the data per iteration: first the E-step, then the M-step.
 
-\subsection{Communication}
+\subsection{Communication}\label{sec:comm}
 \begin{itemize}
 \item \vbase{} performs exactly two \texttt{MPI\_Allreduce(SUM)} per iteration. The first reduces a single double, $\mathcal{L}$, after the E-step. The second reduces the M-step sums, packed in one contiguous buffer. In this way the several arrays cost a single collective, instead of one each (the same packing as in~\cite{byu}).
-\item Size of the second message. In the diagonal model it is $K+2KD$ doubles: from a few hundred bytes to a few KB on most datasets, but about 1.6~MB on \texttt{gene\_rnaseq} ($K=5$, $D=20\,264$). In the full model it is $K+KD+KD^2$ doubles, for example about 120~KB with $K=6$, $D=50$.
+\item Size of the second message. In the diagonal model it is $K+2KD$ doubles: from a few hundred bytes to a few KB on most datasets, but about 1.6~MB on \texttt{gene\_rnaseq} ($K=5$, $D=20\,264$). In the full model it is $K+KD+KD^2$ doubles: the whole $D\times D$ matrix i sent although only its lower triangle is filled, so about half od the values are zeroed.
+\item \emph{Cost model.} Following~\cite{thakur}, an \texttt{MPI\_Allreduce} of $m$ bytes on $P$ ranks costs about $\alpha\lceil\log_2 P\rceil+\beta m\lceil\log_2 P\rceil$ with recursive doubling, used for short messages, and about $2\alpha\log_2 P+2\beta m\frac{P-1}{P}$ with Rabenseifner's algorithm, used for long ones. Here $\alpha$ is the latency and $\beta$ the time per byte. The first \texttt{Allreduce} (8 bytes) and the second one in the diagonal model on most datasets (a few KB) are therefore dominated by the latency $\alpha$. The second message of \texttt{gene\_rnaseq} (1.6~MB) and of the full model (about 120~KB) is instead dominated by the bandwidth term. Neither cost depends on $N$: with weak scaling the communication grows only with $\log P$.
 \item \texttt{MPI\_Allreduce} is used, not \texttt{MPI\_Reduce}. With a \texttt{Reduce} only rank 0 would receive the sums, and it would then have to send them to the others. With an \texttt{Allreduce}, instead, every rank receives the same global values: the same $\mathcal{L}$ and the same sums. Every rank therefore runs the convergence test by itself and gets the same result as the others. In this way all the ranks leave the loop at the same iteration, with no extra messages.
 \item The initialization needs only one more \texttt{Allreduce} per run. The $K$ initial means $\mu_1,\dots,\mu_K$ are $K$ rows of $X$, chosen at random with the seed. All the ranks must start from the same means, but every rank holds only its own block of rows: a chosen row lies in a single rank. The problem is solved in three steps.
 \begin{enumerate}
@@ -23,7 +24,7 @@ Inside a rank, the loops over the local rows of the E-step and of the M-step are
 \item An \texttt{MPI\_Allreduce} adds the matrices of all the ranks, element by element. For every $k$, only one matrix holds the real row and all the others hold zeros. The sum is therefore exactly the real row, and every rank receives all the $K$ initial means.
 \end{enumerate}
 For example, with $P=2$ ranks, $N=10$ rows and $K=2$, rank 0 holds rows 0--4 and rank 1 rows 5--9. If the seed chooses rows 3 and 7, rank 0 prepares $\left[\begin{smallmatrix}x_3\\0\end{smallmatrix}\right]$ and rank 1 prepares $\left[\begin{smallmatrix}0\\x_7\end{smallmatrix}\right]$. After the sum both have $\left[\begin{smallmatrix}x_3\\x_7\end{smallmatrix}\right]$, that is $\mu_1=x_3$ and $\mu_2=x_7$.
-\item The measured $t_{\mathrm{comm}}$ is the time spent inside the \texttt{Allreduce} calls of the iterations; the one of the initialization is counted in the initialization time. The log reports the maximum over the ranks. The time includes the waiting for the slowest rank, so it also contains the load imbalance.
+\item The measured $t_{\mathrm{comm}}$ is the time spent inside the \texttt{Allreduce} calls of the iterations; the one of the initialization is counted in the initialization time. The log reports the maximum over the ranks. The time includes the waiting for the slowest rank, so it also contains the load imbalance. The \texttt{Allreduce} calls of the warm-up, which also open the MPI connections, are not counted (Section~\ref{sec:method}).
 \end{itemize}
 
 \subsection{\texorpdfstring{\vbase}{baseline-MPI-OpenMP} Algorithms}
@@ -34,7 +35,7 @@ Algorithms~\ref{alg:base-diag} and~\ref{alg:base-full} describe the program exec
 \item the OpenMP loop of the M-step over the local rows;
 \item the \texttt{MPI\_Allreduce} of the packed sums, followed by the update of the parameters.
 \end{enumerate}
-At every iteration, therefore, only $\mathcal{L}$ and the M-step sums travel between the ranks. The two versions of \vbase{} have the same structure and differ only in the amount of data. The work per row goes from $O(KD)$ in the diagonal model to $O(KD^2)$ in the full model. In the same way, the second message goes from $K+2KD$ to $K+KD+KD^2$ doubles.
+When the convergence test succeeds, the loop ends after step~2: steps~3 and~4 are not executed in the last iteration. The two versions of \vbase{} have the same structure. Only the work per row changes, from $O(KD)$ in the diagonal model to $O(KD^2)$ in the full one, together with the size of the second message (Section~\ref{sec:comm}).
 
 \begin{algorithm}[H]
 \footnotesize
@@ -52,7 +53,7 @@ copy the chosen rows that are in $X_p$; zeros for the others\;
 $\pi_k\leftarrow 1/K$; $\sigma^2_{kd}\leftarrow 1$; $\mathcal{L}_{\mathrm{prev}}\leftarrow-\infty$\;
 \For{$t\leftarrow 1$ \KwTo $T_{\max}$}{
   \tcp{E-step on the local rows}
-  $c_k$, $\mathrm{iv}_{kd}$ \tcp*{master thread; every rank computes them}
+  $c_k$, $\mathrm{iv}_{kd}$ \tcp*{before the parallel region; every rank computes them}
   $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)} \tcp*{rows split among the threads}
   \For{$i\in X_p$}{
@@ -89,7 +90,7 @@ $\pi_k\leftarrow 1/K$; $\sigma^2_{kd}\leftarrow 1$; $\mathcal{L}_{\mathrm{prev}}
 read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarrow I$)\;
 \For{$t\leftarrow 1$ \KwTo $T_{\max}$}{
   \tcp{E-step}
-  Cholesky of the $K$ matrices $\Sigma_k$ and $c_k$ \tcp*{master thread, on every rank: $KD^3/6$, does not scale with $N$ or $P$}
+  Cholesky of the $K$ matrices $\Sigma_k$ and $c_k$ \tcp*{before the parallel region, on every rank: $KD^3/6$, does not scale with $N$ or $P$}
   $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)}\;
   \For{$i\in X_p$}{
@@ -182,7 +183,7 @@ Algorithm~\ref{alg:opt2-diag} outlines the complete execution sequence. Compared
 read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
 \For{$t\leftarrow 1$ \KwTo $T_{\max}$}{
   \tcp{E-step on the local rows: as in \vbase{}}
-  $c_k$, $\mathrm{iv}_{kd}$ \tcp*{master thread; every rank computes them}
+  $c_k$, $\mathrm{iv}_{kd}$ \tcp*{before the parallel region; every rank computes them}
   $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)}\;
   \For{$i\in X_p$}{
