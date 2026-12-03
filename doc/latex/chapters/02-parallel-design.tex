@@ -210,7 +210,7 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
 \end{algorithm}
 
 \subsection{Optimization 1, Full Model: Computation}\label{sec:opt1-full}
-{\sloppy Optimization~1 of the full model keeps the communication of \vbase{}, that is, two \texttt{Allreduce} per iteration. What changes is how the work is organized inside a rank. The first three points repeat the diagonal model. The fourth exists only in the full model, which costs $O(KD^2)$ per row and is therefore compute-bound.\par}
+{\sloppy Optimization~1 on the full model keeps the communication of \vbase{}, that is, two \texttt{Allreduce} per iteration. What changes is how the work is organized inside a rank. The first three points repeat the diagonal model. The fourth exists only in the full model, which costs $O(KD^2)$ per row and is therefore compute-bound.\par}
 \begin{itemize}
 \item \emph{Fusion of E-step and M-step.} There is a single pass over the rows. The responsibilities of a block of rows immediately update $N_k$, $\sum_i r_{ik}x_i$ and the lower triangle of $\sum_i r_{ik}x_ix_i^\top$, while the rows are still in the cache. The matrix of the responsibilities no longer exists, $X$ is read once per iteration instead of twice, and the labels are stored during the same pass.
 \item \emph{One parallel region per iteration.} In \vbase{} the $K$ Cholesky factorizations are performed by the master thread alone, and the other threads wait. Here each thread factorizes one or more clusters, because the factorizations are independent. Factorizations, loop over the rows and reductions are all inside a single \texttt{omp parallel} region.
@@ -225,7 +225,7 @@ Different rows, instead, are independent. Each thread therefore copies a block o
 \item \emph{Choice of $B=64$.} The block buffers of each thread grow with $B$. A smaller $B$ reuses every loaded value for fewer rows, and the gain decreases. A larger $B$ pushes the buffers out of the L2 cache of the core, and the data must be fetched again from slower memories. $B=64$ is a compromise between the two cases, and it is a multiple of the 8 rows processed together. All the measurements use $B=64$ (option \texttt{-b}); no sweep over $B$ was made on the cluster.
 \item \emph{Same result.} The Mahalanobis distance of every row uses the same operations as \vbase{}, in the same order, so it is bitwise identical. Only the order of the additions of the sums changes, with rounding differences of $\sim10^{-12}$. As in Optimization~1 of the diagonal model (Section~\ref{sec:opt1-diag}), at convergence the sums of the last pass are discarded.
 \end{itemize}
-Algorithm~\ref{alg:opt1-full} outlines the complete execution sequence. Compared with Algorithm~\ref{alg:base-full}, the Cholesky factorizations move inside the parallel region. The two loops over the local rows of each EM iteration become a single loop over blocks of $B$ rows, while the outer EM loop is unchanged. The communication is unchanged.
+Algorithm~\ref{alg:opt1-full} represents the described Optimization. Compared with Algorithm~\ref{alg:base-full}, the Cholesky factorizations move inside the parallel region. The two loops over the local rows of each EM iteration become a single loop over blocks of $B$ rows, while the outer EM loop is the same.
 
 \begin{algorithm}[H]
 \footnotesize
