@@ -1,7 +1,7 @@
 % !TEX root = ../Group6-Report.tex
 \section{Experimental Setup \& Datasets}
 \subsection{Hardware Infrastructure}\label{sec:hw}
-{\sloppy All the measurements were run on the HPC3 cluster of the University of Trento, managed by PBS (queue \texttt{shortCPUQ}, 6~h requested per job). The cluster is heterogeneous, with several generations of Xeon processors. Every job was therefore restricted to a single node type, \texttt{cpu\_type=Xeon6252N}. Before writing any result, every job checks the CPU model of all its nodes. The CPU model recorded in the log is the same in all the runs. Table~\ref{tab:hw} summarizes the nodes.\par}
+{\sloppy All the measurements were run on the HPC3 cluster of the University of Trento, managed by PBS. The cluster is heterogeneous, with several generations of Xeon processors. Every job was therefore restricted to a single node type, \texttt{cpu\_type=Xeon6252N}. Before writing any result, every job checks the CPU model of all its nodes. The CPU model recorded in the log is the same in all the runs. Table~\ref{tab:hw} summarizes the nodes.\par}
 
 \begin{table}[H]
 \centering
@@ -23,7 +23,7 @@ Software & Rocky Linux 9.8, GCC 12.3.0 (\texttt{-O3 -fopenmp}, no \texttt{-march
 \end{tabular}
 \end{table}
 
-The nodes differ only in the memory and in the model of the network card, always 10~Gb/s. The number of populated channels fixes the peak memory bandwidth of a socket. At the nominal DDR4-2933 a channel gives 23.5~GB/s: so 141~GB/s with 6 channels, 94~GB/s with 4 and 47~GB/s with 2. For the groups \texttt{c10} and \texttt{c11} the number of channels is inferred from the numbers of the DIMM (Dual In-line Memory Module) slots, that is, the sockets of the memory modules. The data come from one small job run on every node (\texttt{src/script/pemc-hwinfo.sh}).
+The nodes differ only in memory and model of the network card, always 10~Gb/s. The number of populated channels fixes the peak memory bandwidth of a socket. At the nominal DDR4-2933 a channel gives 23.5~GB/s: so 141~GB/s with 6 channels, 94~GB/s with 4 and 47~GB/s with 2. For the groups \texttt{c10} and \texttt{c11} the number of channels is inferred from the numbers of the DIMM (Dual In-line Memory Module) slots, that is, the sockets of the memory modules. The data come from one small job run on every node (\texttt{src/script/pemc-hwinfo.sh}).
 
 
 \paragraph{Process and thread placement}
