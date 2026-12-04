@@ -1,6 +1,6 @@
 % !TEX root = ../Group6-Report.tex
 \section{Performance Evaluation}\label{sec:perf}
-All the figures of this section are generated from the logs by \repolink{src/plots-generate/plots-performance.py}. The figures follow these rules:
+All the figures of this section are generated from the logs. The figures follow these rules:
 \begin{itemize}
 \item \emph{Value of a point.} Every measured value is the median of the 3 repetitions (Section~\ref{sec:method}). In the curves of time, speedup and efficiency the value is the time per iteration $t_{\mathrm{it}}$, and the error bar goes from the fastest to the slowest repetition. The other figures (time breakdown, gain of the optimizations, roofline, load imbalance) show other quantities, explained with each figure.
 \item \emph{Nodes.} All the points are measured on exclusive nodes: 1 to 8 cores on one node, with \texttt{pack:excl}; 16 and 32 cores on 2 and 4 nodes, with \texttt{scatter:excl} (Section~\ref{sec:method}). The only exception is the comparison of the placements (Figures~\ref{fig:p6-diag} and~\ref{fig:p6-full}), which also uses shared nodes. In the figures with the number of cores on the x axis, the number of nodes is written under every core count (\texttt{1n}, \texttt{2n}, \texttt{4n}).
@@ -12,7 +12,7 @@ All the figures of this section are generated from the logs by \repolink{src/plo
 \subsection{Datasets Shown and Duration of the Runs}\label{sec:shown}
 \paragraph{Why synthetic datasets}
 \begin{itemize}
-\item \emph{Starting point.} We started from real datasets, mostly medical, because clustering patients is the application we had in mind.
+\item \emph{Starting point.} Since our inital idea was to develop an algorithm to cluster patients based on their clinical conditions, we started from real datasets in the medical domain.
 \item \emph{The problem.} The public medical datasets we found are small: nine of the ten datasets of Table~\ref{tab:real} have at most 254\,000 rows. On 32 cores the measured part of a run ($t_E+t_M+t_{\mathrm{comm}}$) lasts from 0.7~ms to 0.19~s. Even on one core it exceeds one second only for \texttt{diabetes130} (1.1~s) and \texttt{cdc\_diabetes} (4.4~s) in the full model; \texttt{gene\_rnaseq}, in the diagonal model, reaches 0.97~s.
 \item \emph{Why it is a problem.} A run so short measures mostly the fixed costs (start and synchronization of the threads, latency of MPI) and the noise of the machine. The spread of the 3 repetitions, that is, (maximum $-$ minimum) / median, shows it. Over all the measured layouts:
 \begin{itemize}
@@ -32,7 +32,7 @@ On such short runs the differences between the versions are of the same order as
 \item \emph{diagonal model}: \texttt{brainweb} (21~s), \texttt{synth\_overlap\_p08} (2.8~s), \texttt{synth\_overlap\_p16} (4.8~s) and \texttt{synth\_rare\_p16} (2.0~s);
 \item \emph{full model}: \texttt{brainweb} (21~s), \texttt{synth\_overlap\_p04}, \texttt{p08}, \texttt{p16} (1.3--7.3~s) and \texttt{synth\_rare\_p02}, \texttt{p04}, \texttt{p08}, \texttt{p16} (2.0--20~s).
 \end{itemize}
-Below they are called the \emph{long datasets}.
+Below they will be called the \emph{long datasets}.
 \item \emph{Datasets excluded.} The other real datasets (shortest run at most 0.07~s in the diagonal model and 0.09~s in the full one), all the \texttt{synth\_clean} files and the smaller \texttt{synth\_overlap} and \texttt{synth\_rare} files.
 \item \emph{Exceptions.} Three figures also use datasets with runs shorter than 1~s, that is, datasets excluded by the one-second rule. The reason is different for each of them, and it is written also in its description:
 \begin{itemize}
