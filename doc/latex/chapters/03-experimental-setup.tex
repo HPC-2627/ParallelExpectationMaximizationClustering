@@ -117,8 +117,8 @@ In Optimization~2 of the full model, $t_{\mathrm{comm}}$ also includes the two c
 \end{table}
 
 \paragraph{Synthetic profiles} (Table~\ref{tab:synth-profiles}).
+Since real datasets are too small to show the scaling. For this reason we generate three profiles from a known Gaussian mixture, with the true labels.
 \begin{itemize}
-\item The real datasets are too small to show the scaling. For this reason we generate three profiles from a known Gaussian mixture, with the true labels.
 \item \texttt{synth\_clean} ($K=4$, $D=10$): it satisfies the model. It is the reference for correctness.
 \item \texttt{synth\_overlap} ($K=5$, $D=20$): overlapping clusters, correlated and skewed variables. The diagonal model does not fit these data. The full model, instead, captures the correlations.
 \item \texttt{synth\_rare} ($K=6$, $D=50$): a rare cluster (1\,\%) and 2\,\% of outliers. It tests the numerical stability.
