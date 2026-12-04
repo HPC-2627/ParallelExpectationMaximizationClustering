@@ -219,7 +219,7 @@ Below they will be called the \emph{long datasets}.
 \paragraph{Speedup and number of rows, diagonal model} (Figure~\ref{fig:p12-diag}).
 \begin{itemize}
 \item \emph{What the figure shows.} How the speedup changes with the number of rows $N$ of the dataset. There is one point for every dataset and version: on the left on 8 cores (1 node), on the right on 32 cores (4 nodes). The filled points are real datasets, the empty ones synthetic. The dashed line is the ideal speedup.
-\item \emph{Caution.} The figure uses all the datasets, also the short ones excluded from the other figures (Section~\ref{sec:shown}), because its purpose is to show what happens on the small tables. It is therefore to be read as a trend, not as precise values.
+\item \emph{Caution.} The figure uses all the datasets, also the short ones excluded from the other figures (Section~\ref{sec:shown}), since its purpose is to show what happens on the small tables. It is therefore to be read as a trend, not as precise values.
 \item \emph{Reading by groups of datasets.} The values are those of \vbase{} and Optimization~2:
 \begin{itemize}
 \item \emph{fewer than 300 rows}: one node is the better choice. On 8 cores the speedup goes from 2.3 to 3.7; on 32 cores from 0.14 to 0.38, that is, the versions are slower than \vseq{}. An iteration lasts very little, and the fixed costs, such as the communication between the nodes, weigh the most;
@@ -242,7 +242,7 @@ In short: the more rows the dataset has, the more cores it is worth using.
 \begin{figblock}
 \paragraph{Speedup and number of rows, full model} (Figure~\ref{fig:p12-full}).
 \begin{itemize}
-\item \emph{What the figure shows.} As in the diagonal model. Here too the figure uses all the datasets, and it is to be read as a trend.
+\item \emph{What the figure shows.} As in the diagonal model, also in this case the figure uses all the datasets, and it is to be read as a trend.
 \item \emph{Reading by groups of datasets.} The values are those of \vbase{} and Optimization~2:
 \begin{itemize}
 \item \emph{fewer than 300 rows}: one node is the better choice. On 8 cores the speedup goes from 3.0 to 3.8; on 32 cores from 0.44 to 1.04, that is, the versions are almost always slower than \vseq{};
