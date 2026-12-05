@@ -36,7 +36,7 @@ Iterations are computationally bounded (Section~\ref{sec:breakdown}). This is wh
 
 \subsection{Comparison with Related Work}\label{sec:related-cmp}
 \begin{itemize}
-\item \emph{What we compare.} Only the speedup, that is, how many times a parallel version is faster than the reference one, measured in the same conditions as the paper: same reference and same kind of parallelism. We do not compare absolute times, because hardware, compiler and data differ.
+\item \emph{What we compared.} Only the speedup, that is, how many times a parallel version is faster than the reference one, measured in the same conditions as the paper: same reference and same kind of parallelism. We do not compare absolute times, because hardware, compiler and data differ.
 \end{itemize}
 
 \paragraph{Sanderson and Curtin~\cite{sanderson}}
@@ -57,7 +57,7 @@ Iterations are computationally bounded (Section~\ref{sec:breakdown}). This is wh
 \item Optimization~2: 2.3--3.7$\times$;
 \item Optimization~1: 3.6--3.8$\times$.
 \end{itemize}
-\item \emph{Who does better.} With the same number of threads, all our versions do at least as well as theirs (2--2.5$\times$). \vbase{} and Optimization~2 are on a par in the worst case, and better in the other cases. Optimization~1 is always better: 3.6--3.8$\times$, more than their maximum.
+\item \emph{Who does better.} With the same number of threads, all our versions do at least as well as theirs (2--2.5$\times$). \vbase{} and Optimization~2 obtain same result in the worst case, and better in the other cases. Optimization~1 is always better: 3.6--3.8$\times$, more than their maximum.
 \item \emph{The difference that matters.} One thread per cluster allows at most $K$ threads: with our $K$, from 2 to 12, at most 12 cores would be used. We, instead, give every thread a block of rows, and the rows are millions: this is why our code scales up to 32 cores.
 \end{itemize}
 
@@ -66,12 +66,12 @@ Iterations are computationally bounded (Section~\ref{sec:breakdown}). This is wh
 \item \emph{What they do.} They run EM on 2 and 3 machines, with a dataset of 202 rows.
 \item \emph{What they obtain.} A gain of only 2 and 4.5\%, because the network costs more than what is gained by dividing the work.
 \item \emph{What we obtain.} The same on our smallest tables: on 32 cores they are slower than on one core, or at most as fast (Figures~\ref{fig:p12-diag} and~\ref{fig:p12-full}). On the large datasets, instead, Optimization~1 is 3.7--4.0$\times$ faster on 4 nodes than on one node: with enough rows, the network is no longer a problem.
-\item \emph{Who does better.} On the small datasets neither gains: it is a limit of the problem, not of the code. Their result on several machines concerns only a small dataset, so on the large datasets we have no number of theirs to compare. Our code shows that, with enough rows, several nodes pay off.
+\item \emph{Who does better.} On small datasets, no one gains and this is a limit of the problem, not of the code itself. Their result on several machines is obtained only with small datasets, so on the large datasets we have no number of theirs to compare. Our code shows that, with enough rows, several nodes pay off.
 \end{itemize}
 
 \paragraph{Kwedlo~\cite{kwedlo}}
 \begin{itemize}
-\item \emph{What he does.} It is the work closest to Optimization~1 full: full model, time per iteration, one node. He divides the rows into blocks, as we do, and uses level-3 BLAS operations for the blocks.
+\item \emph{What he does.} It is the closest work to the Optimiziation 1 for the full case. He divides the rows into blocks, as we do, and uses level-3 BLAS operations for the blocks.
 \item \emph{What he obtains.} On 24 cores his blocked version is 1.75--2.75$\times$ faster than his best version without blocks, with a parallel efficiency of at least 0.83.
 \item \emph{What we obtain.} Optimization~1 full is 2.0--2.1$\times$ faster than \vbase{}, both on one core and on 8 cores, and 1.95--2.07$\times$ on 32 cores. With OpenMP only it has an efficiency of 0.89--0.92 with 8 threads. The results are therefore similar to his.
 \item \emph{The differences.} Our Optimization~1 also fuses E-step and M-step; our \vbase{} is written by hand row by row, not with the BLAS libraries; our $K$ is much smaller (5--6 against 20--100). Kwedlo also observes that the gain grows with $D$: here we cannot check it, because our two synthetic files also differ in $K$ and in the structure of the data.
