@@ -5,8 +5,8 @@
 \begin{itemize}
 \item \emph{What matters.} What matters is how much work there is in every iteration, not whether the data are real or generated (Figures~\ref{fig:p12-diag} and~\ref{fig:p12-full}).
 \item \emph{Real medical tables.} They are small: on 32 cores a run of the parallel versions lasts at most 0.19~s, and on one core \vseq{} takes at most 4.4~s. On runs this short the times measure mostly the fixed costs and the noise, and \vseq{} is already enough.
-\item \emph{Large datasets.} They are \texttt{brainweb}, the only large real dataset, and the largest synthetic files (Section~\ref{sec:shown}). Here every run lasts from about one second to about twenty minutes, and the hybrid code scales well: on 32 cores it is up to 29.4 times faster than \vseq{} in the diagonal model, and up to 52.5 times in the full model.
-\item \emph{Why synthetic data.} They were needed exactly to reach this amount of work with data that have the structure of the clinical ones.
+\item \emph{Large datasets.} The only case for the real datasets is the brainweb one. For the synthetic case, the relevant ones are those that give runs long enough (see Section~\ref{sec:shown}). Here every run lasts from about one second to about twenty minutes, and the hybrid code scales well: on 32 cores it is up to 29.4 times faster than \vseq{} in the diagonal model, and up to 52.5 times in the full model.
+\item \emph{Why synthetic data.} We wanted to effectively test scaling with large amount of data with a structure coherent with the clinical one.
 \end{itemize}
 
 \subsection{Optimization~1: The Bottleneck Was the Computation}
