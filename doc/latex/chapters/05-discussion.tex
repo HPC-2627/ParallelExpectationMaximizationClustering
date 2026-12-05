@@ -10,7 +10,7 @@
 \end{itemize}
 
 \subsection{Optimization~1: The Bottleneck Was the Computation}
-Almost all the time of an iteration is computation (Section~\ref{sec:breakdown}). This is why the optimization that makes the computation faster, Optimization~1, matters most (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}).
+Iterations are computationally bounded (Section~\ref{sec:breakdown}). This is why the optimization that makes the computation faster, Optimization~1, matters most (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}).
 \begin{itemize}
 \item \emph{Diagonal model.} Here Optimization~1 gains little: with its fastest division, \vbase{} stays within 8\% of its time. The fusion of E-step and M-step reads the data only once, and the arithmetic intensity rises from 1.9 to 4.6~FLOP/byte. The speed of the computation, however, stays the same (Figure~\ref{fig:p10-diag}).
 \item \emph{Full model.} Here Optimization~1 clearly wins. The blocks of rows do about 2 times more useful FLOP per second on the same node (Figure~\ref{fig:p10-full}). This is why Optimization~1 is 1.7--1.9 times faster than \vseq{} already on one core, about 2 times faster than \vbase{} at every core count, and reaches a speedup of about 50 on 32 cores.
@@ -20,7 +20,7 @@ Almost all the time of an iteration is computation (Section~\ref{sec:breakdown})
 \subsection{Optimization~2: What the Saved Communication Is Worth}\label{sec:disc-opt2}
 \begin{itemize}
 \item \emph{It does reduce the communication.} On 32 cores, with 2 ranks $\times$ 4 threads per node, the cost of the collectives drops from 0.60~ms to 0.08~ms per iteration in the diagonal model, and from 6.5~ms to 0.50~ms in the full model (Section~\ref{sec:breakdown}).
-\item \emph{But the communication weighs little.} On the long datasets the collectives are at most 4\% of an iteration. The saving is therefore hardly visible in the times: Optimization~2 takes from 0.97 to 1.05 times the time of \vbase{} (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}).
+\item \emph{But the communication weighs little.} On the long datasets the collectives are at most 4\% of an iteration. The gain is hard to spot in times: Optimization~2 takes from 0.97 to 1.05 times the time of \vbase{} (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}).
 \item \emph{Where it would help.} The gain was expected for short iterations: several nodes and little work per rank (Section~\ref{sec:opt2-diag}). These are exactly the runs of a few milliseconds that we exclude, because on them the noise (8\% median) is as large as the effect.
 \item \emph{In short.} Optimization~2 works as designed, but on these datasets and on this network the communication was not the bottleneck.
 \end{itemize}
