@@ -52,6 +52,17 @@
 \newcommand{\perfplot}[1]{\begin{center}\includegraphics[width=0.65\textwidth,height=0.6\textheight,keepaspectratio]{../../results/plots/performance/#1.pdf}\end{center}\vspace{-1.4em}\small}
 % Figure on the left, text on the right: \sideplot[width of the figure column]{plot}{text}
 \newcommand{\sideplot}[3][0.5]{\begin{columns}[c]\begin{column}{#1\textwidth}\centering\includegraphics[width=\textwidth,height=0.8\textheight,keepaspectratio]{../../results/plots/#2}\end{column}\begin{column}{\dimexpr0.97\textwidth-#1\textwidth\relax}\small #3\end{column}\end{columns}}
+% Rounded box for short side comments next to a plot: [colour]{title}{body}
+\newcommand{\infobox}[3][accent]{\par\noindent\tikz\node[draw=#1,fill=#1!9,rounded corners=3pt,line width=0.6pt,
+  text width=\dimexpr\linewidth-9pt\relax,align=flush center,font=\footnotesize,inner sep=4pt]{\textbf{#2}\\[2pt] #3};\par\vspace{5pt}}
+% Rows of side-by-side boxes under a plot: each argument is one \infobox
+\newcommand{\boxrowII}[2]{\begin{columns}[T]\begin{column}{0.47\textwidth}#1\end{column}\begin{column}{0.47\textwidth}#2\end{column}\end{columns}}
+\newcommand{\boxrowIII}[3]{\begin{columns}[T]\begin{column}{0.31\textwidth}#1\end{column}\begin{column}{0.31\textwidth}#2\end{column}\begin{column}{0.31\textwidth}#3\end{column}\end{columns}}
+% Diagonal and full plots (slide variants, no title: plots-performance.py --slides) side by side over the whole slide width, one box under each: {diag plot}{full plot}{diag box}{full box}
+\newlength{\pairw}\setlength{\pairw}{\dimexpr0.5\paperwidth-0.45cm\relax}
+\newcommand{\pairhalf}[3]{\begin{minipage}[t]{\pairw}\centering\small\textbf{#1}\\[1pt]
+\parbox[c][0.6\textheight][c]{\linewidth}{\centering\includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{../../results/plots/performance-slides/#2.pdf}}\par\vspace{3pt}#3\end{minipage}}
+\newcommand{\pairplot}[4]{\noindent\makebox[\textwidth][c]{\pairhalf{Diagonal}{#1}{#3}\hspace{0.4cm}\pairhalf{Full}{#2}{#4}}}
 \newcommand{\reflink}[2]{\href{#1}{\textcolor{accentdark}{#2}}}
 \newcommand{\takeaway}[1]{\begin{center}\colorbox{accent!10}{\parbox{0.92\textwidth}{\centering\small #1}}\end{center}}
 
@@ -295,7 +306,7 @@ FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
 % Top: the four Foster steps as a flow of boxes (one short message each)
 \begin{tikzpicture}[
   fstep/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
-               text width=2.85cm,minimum height=2.75cm,align=center,font=\footnotesize,inner sep=4pt},
+               text width=2.85cm,minimum height=2.75cm,align=flush center,font=\footnotesize,inner sep=4pt},
   num/.style={circle,fill=accent,text=white,font=\scriptsize\bfseries,inner sep=1.5pt},
   flow/.style={-{Latex[length=2.2mm]},accent,line width=1pt}]
   \node[fstep] (p) {\textbf{Partitioning}\\[3pt] task = \textbf{one row}\\[2pt] E-step: independent\\ M-step: sum over rows};
@@ -314,8 +325,8 @@ FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
     \node[fill=\c,minimum width=1.5cm,minimum height=0.7cm] (b\r) at (\r*1.6,0) {rank \r: $X_\r$};
   }
   \node[above=1pt of b1.north east] {$N$ rows split in $P$ blocks};
-  \node[draw,rounded corners,fill=good!15,align=center,right=0.9cm of b3] (r) {\texttt{MPI\_Allreduce}\\(sums, $\mathcal{L}$)};
-  \node[draw,rounded corners,fill=accent!8,draw=accent,align=center,right=0.9cm of r] (u) {every rank\\updates $\pi,\mu,\Sigma$};
+  \node[draw,rounded corners,fill=good!15,align=flush center,right=0.9cm of b3] (r) {\texttt{MPI\_Allreduce}\\(sums, $\mathcal{L}$)};
+  \node[draw,rounded corners,fill=accent!8,draw=accent,align=flush center,right=0.9cm of r] (u) {every rank\\updates $\pi,\mu,\Sigma$};
   \draw[flow] (b3) -- (r);
   \draw[flow] (r) -- (u);
 \end{tikzpicture}
@@ -328,9 +339,9 @@ FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
 % One iteration as a flow: orange = OpenMP computation, green = MPI communication
 \begin{tikzpicture}[
   comp/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
-               text width=2.25cm,minimum height=1.9cm,align=center,font=\scriptsize,inner sep=3pt},
+               text width=2.25cm,minimum height=1.9cm,align=flush center,font=\scriptsize,inner sep=3pt},
   comm/.style={comp,draw=good,fill=good!12},
-  side/.style={draw=gray!70,fill=gray!8,rounded corners=3pt,align=center,font=\scriptsize,inner sep=4pt},
+  side/.style={draw=gray!70,fill=gray!8,rounded corners=3pt,align=flush center,font=\scriptsize,inner sep=4pt},
   flow/.style={-{Latex[length=2mm]},line width=0.9pt,gray!80!black}]
   % the iteration loop
   \node[comp] (e)  at (0,0)    {\textbf{E-step}\\[2pt] \texttt{omp for}\\ over local rows\\[2pt] stores $r_{ik}$};
@@ -365,7 +376,7 @@ full: \textbf{serial} Cholesky}}
 \centering
 \begin{tikzpicture}[
   idea/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
-               text width=3.95cm,minimum height=1.55cm,align=center,font=\footnotesize,inner sep=4pt},
+               text width=3.95cm,minimum height=1.55cm,align=flush center,font=\footnotesize,inner sep=4pt},
   before/.style={idea,draw=bad!70,fill=bad!6,text width=5.3cm},
   after/.style={idea,draw=good,fill=good!12,text width=5.3cm},
   head/.style={font=\small\bfseries,text=accentdark,anchor=west},
@@ -395,7 +406,7 @@ full: \textbf{serial} Cholesky}}
   mpibox/.style={cpbox,draw=good,fill=good!12},
   lab/.style={font=\scriptsize\bfseries,anchor=east},
   idea/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
-               text width=3.95cm,minimum height=1.45cm,align=center,font=\footnotesize,inner sep=4pt},
+               text width=3.95cm,minimum height=1.45cm,align=flush center,font=\footnotesize,inner sep=4pt},
   head/.style={font=\small\bfseries,text=accentdark,anchor=west},
   flow/.style={-{Latex[length=1.8mm]},line width=0.8pt,gray!80!black}]
   % ---- one iteration: baseline vs opt2 (orange = compute, green = MPI)
@@ -430,7 +441,7 @@ full: \textbf{serial} Cholesky}}
 \vspace{2pt}
 \begin{tikzpicture}[
   ok/.style={draw=good,fill=good!12,rounded corners=3pt,line width=0.6pt,
-             text width=3.95cm,minimum height=1.35cm,align=center,font=\footnotesize,inner sep=4pt},
+             text width=3.95cm,minimum height=1.35cm,align=flush center,font=\footnotesize,inner sep=4pt},
   ko/.style={ok,draw=bad!70,fill=bad!6},
   head/.style={font=\small\bfseries,anchor=west}]
   % ---- dependences that are removed
@@ -459,7 +470,7 @@ full: \textbf{serial} Cholesky}}
 % 2x2 grid: cluster, metric, repetitions, placement
 \begin{tikzpicture}[
   card/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
-               text width=6.3cm,minimum height=2.0cm,align=center,font=\footnotesize,inner sep=5pt}]
+               text width=6.3cm,minimum height=2.0cm,align=flush center,font=\footnotesize,inner sep=5pt}]
   \node[card] (c) at (-3.55,1.2)  {\textbf{HPC3 cluster} (PBS)\\[3pt]
      4 $\times$ Xeon Gold 6252N, \textbf{96 cores/node}, AVX-512\\
      Ethernet 10 Gb/s between nodes\\
@@ -483,7 +494,7 @@ full: \textbf{serial} Cholesky}}
 \centering
 \begin{tikzpicture}[
   card/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
-               align=center,font=\footnotesize,inner sep=4pt,
+               align=flush center,font=\footnotesize,inner sep=4pt,
                execute at begin node={\hyphenpenalty=10000}},
   bad/.style={card,draw=bad!70,fill=bad!6},
   ok/.style={card,draw=good,fill=good!12},
@@ -510,212 +521,94 @@ full: \textbf{serial} Cholesky}}
 
 \begin{frame}{Validation: convergence}
 \sideplot[0.55]{cluster/C1-convergence.pdf}{%
-\textbf{\vseq{}}, both models (the parallel versions give the same result).
-\begin{itemize}
-\item $\mathcal{L}/N$ grows at every iteration, then flattens, in both models.
-\item Iterations change a lot: 20 (diagonal) vs 56 (full) on \texttt{synth\_clean\_p01}; \texttt{brainweb} stops at $T_{\max}=200$.
-\item The total time depends on the iterations $\Rightarrow$ metric = time \emph{per iteration} $t_{\mathrm{it}}$.
-\end{itemize}}
+\infobox{\vseq{}, both models}{parallel versions give the same curves}
+\infobox[good]{$\mathcal{L}/N$}{grows at every iteration, then flattens}
+\infobox[bad]{Iterations vary a lot}{\texttt{synth\_clean}: 20 (diagonal) vs 56 (full)\\ \texttt{brainweb}: stops at $T_{\max}=200$}
+\infobox{$\Rightarrow$ Metric}{time \textbf{per iteration} $t_{\mathrm{it}}$, not total time}}
 \end{frame}
 
-\begin{frame}{Validation: choice of $K$}
-\sideplot[0.52]{cluster/C2-choose-k.pdf}{%
-\begin{itemize}
-\item BIC $=-2\mathcal{L}+q\ln N$, AIC $=-2\mathcal{L}+2q$: lower is better.
-\item \texttt{synth\_clean\_p01}: minimum at the true $K=4$, both models and criteria.
-\item \texttt{synth\_overlap\_p01}: minimum at $K=10$ (skewed, clipped, correlated variables: not a pure GMM).
-\item Real data: minimum often at the largest $K$ tried $\Rightarrow$ in the measurements $K$ = number of true classes.
-\end{itemize}}
-\end{frame}
-
-\begin{frame}{Validation: clusters found (PCA projection)}
-\sideplot[0.42]{cluster/C3-pca.pdf}{%
-True classes vs clusters of the two models, at most 5\,000 points on the PCA plane; ARI = 1 if clusters = classes, $\approx0$ if random.
-\begin{itemize}
-\item \texttt{synth\_clean\_p01}: ARI 0.91, both models.
-\item \texttt{synth\_overlap\_p01} (correlated): \textbf{full 0.85 vs diagonal 0.07}.
-\item Real data: 0.14 on \texttt{cardiotocography}, 0.10 / 0.08 on \texttt{heart\_failure}; at most 0.17 on the others, except \texttt{gene\_rnaseq} (0.61, diagonal only). The labels are diagnoses or outcomes, not Gaussian groups.
-\end{itemize}}
-\end{frame}
-
-\begin{frame}{Validation: centroids}
-\begin{columns}[c]
-\begin{column}{0.38\textwidth}
-\centering\small\textbf{Diagonal}\\
-\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{../../results/plots/cluster/C4-centroids-diagonal.pdf}
+\begin{frame}{Validation: model selection}
+% Left: choice of K; right: diagonal or full. Both decided with BIC.
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\centering\small\textbf{Choice of $K$} (BIC, AIC)\\[2pt]
+\parbox[c][0.52\textheight][c]{\textwidth}{\centering \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{../../results/plots/cluster/C2-choose-k.pdf}}
+\infobox[good]{\texttt{synth\_clean}: true $K=4$ found}{real data: minimum at the largest $K$\\ $\Rightarrow$ we use $K$ = true classes}
 \end{column}
-\begin{column}{0.38\textwidth}
-\centering\small\textbf{Full}\\
-\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{../../results/plots/cluster/C4-centroids-full.pdf}
-\end{column}
-\begin{column}{0.22\textwidth}
-\scriptsize
-Standardized mean of every variable (rows) in every cluster (columns).
-\begin{itemize}
-\item \texttt{cardiotocography}: large clusters near the mean, small ones (1--6\%) far from it.
-\item \texttt{synth\_overlap\_p01}: full model, means close (overlap, $\delta=2.5$); diagonal, two small clusters (7\%) far from the mean.
-\end{itemize}
+\begin{column}{0.49\textwidth}
+\centering\small\textbf{Diagonal or full?} BIC(full) $-$ BIC(diag)\\[2pt]
+\parbox[c][0.52\textheight][c]{\textwidth}{\centering \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{../../results/plots/cluster/C6-bic-full-vs-diagonal.pdf}}
+\infobox[good]{Full wins on 4 real datasets}{diagonal enough only on the\\ two smallest ($<300$ points)}
 \end{column}
 \end{columns}
 \end{frame}
 
-\begin{frame}{Validation: cluster sizes}
-\sideplot[0.55]{cluster/C5-sizes.pdf}{%
-Share of the points per true class (gray), diagonal cluster (blue), full cluster (orange).
-\begin{itemize}
-\item Synthetic: sizes follow the ARI. On \texttt{synth\_overlap\_p01} the diagonal model puts 43\% of the points on a class of 20\%.
-\item \texttt{heart\_failure}: classes 68 / 32\%, clusters about 77 / 23\% in both models.
-\end{itemize}}
+\begin{frame}{Validation: clusters found (PCA projection)}
+\sideplot[0.45]{cluster/C3-pca.pdf}{%
+\infobox{Adjusted Rand Index}{1 = clusters match the classes\\ $\approx 0$ = random}
+\infobox[good]{\texttt{synth\_clean}}{ARI \textbf{0.91}, both models}
+\infobox[good]{\texttt{synth\_overlap} (correlated)}{\textbf{full 0.85} vs diagonal 0.07}
+\infobox[bad]{Real data}{ARI $\le 0.17$ (\texttt{gene\_rnaseq} 0.61)\\ labels are diagnoses, not Gaussian groups}}
 \end{frame}
 
-\begin{frame}{Validation: diagonal or full?}
-\sideplot[0.58]{cluster/C6-bic-full-vs-diagonal.pdf}{%
-BIC(full) $-$ BIC(diagonal) at the true $K$: below zero the full model wins.
-\begin{itemize}
-\item \textbf{Full wins} on \texttt{eeg\_eye\_state}, \texttt{diabetes130}, \texttt{parkinson}, \texttt{cardiotocography}.
-\item \textbf{Diagonal enough} on the two smallest datasets ($<300$ points).
-\item Excluded: \texttt{cardiovascular}, \texttt{cdc\_diabetes} (worse local optimum, $\dagger$); \texttt{brainweb} ($D=1$, same model, $\ddagger$).
-\end{itemize}}
+\begin{frame}{Validation: cluster sizes}
+\sideplot[0.58]{cluster/C5-sizes.pdf}{%
+\infobox{Share of points}{true class (gray)\\ diagonal (blue), full (orange)}
+\infobox[bad]{\texttt{synth\_overlap}}{diagonal puts \textbf{43\%} of the points\\ on a class of 20\%}
+\infobox{\texttt{heart\_failure}}{classes 68 / 32\%\\ clusters $\approx$ 77 / 23\%, both models}}
 \end{frame}
 
 % =====================================================================
 \section{Results}
 
-\begin{frame}{Cost as $K$ and $D$ grow --- diagonal model}
-\perfplot{P1-sweep-diagonal}
-\begin{itemize}
-\item $N=250\,000$, 1 rank $\times$ 8 threads; short runs (34 of 44 below 1 s) $\Rightarrow$ read as a trend.
-\item $K$: from $K=8$ up, $\times2$ in $K$ gives $\times$1.9--2.0 in time. $D$: $\times10$ gives only $\times3$ (\vseq{}): part of the work (exp, log) does not depend on $D$.
-\end{itemize}
+% ---- Does it scale?
+\begin{frame}{Strong scaling}
+\pairplot{P4-strong-diagonal}{P4-strong-full}
+{\infobox[good]{Near-ideal, three versions alike}{cores $\times2$ $\Rightarrow$ time $\div$1.8--2.05}}
+{\infobox[good]{\optone{} $\approx$ 2$\times$ faster}{than the baseline at every core count}}
 \end{frame}
 
-\begin{frame}{Cost as $K$ and $D$ grow --- full model}
-\perfplot{P1-sweep-full}
-\begin{itemize}
-\item $K$: from $K=4$ up, $\times2$ in $K$ gives $\times$1.9--2.0. $D$ from 5 to 50: $\times19$ (\vseq{}), between $D$ and $D^2$.
-\item For large $D$ the growth approaches $D^2$: from $D=35$ to $50$ the time doubles (2.04).
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Strong scaling --- diagonal model}
-\perfplot{P4-strong-diagonal}
-\begin{itemize}
-\item The three parallel versions have almost the same time per iteration (32 cores: 0.107--0.115 s on \texttt{brainweb}, 17.3--17.6 ms on \texttt{synth\_overlap\_p08}).
-\item Every doubling of the cores divides the time by 1.8--2.05, also from 1 to 2 and 4 nodes.
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Strong scaling --- full model}
-\perfplot{P4-strong-full}
-\begin{itemize}
-\item \optone{} $\approx$\textbf{2$\times$ faster} than \vbase{} at \emph{every} core count (1.95--2.00); on 1 core 1.73$\times$ faster than \vseq{} (19.4 s vs 33.6 s on \texttt{synth\_rare\_p16}).
-\item \vbase{} and \opttwo{} on the same curve (within 3\%). On \texttt{brainweb} ($D=1$) \optone{} only 8--13\% faster.
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Roofline --- diagonal model (one node, 8 cores)}
-\perfplot{P10-roofline-diagonal}
-\begin{itemize}
-\item Roofs: AVX-512 589, \emph{our SSE2 binaries} 74 GFLOP/s, STREAM 97 GB/s, knee at 6 FLOP/B (FLOP/bytes counted on the formulas, lower bound).
-\item Synthetic: all versions $\approx$23 GFLOP/s, $\approx$13\% of the bandwidth; the fusion of \optone{} raises the intensity 1.9 $\to$ 4.6 FLOP/B, not the speed.
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Roofline --- full model (one node, 8 cores)}
-\perfplot{P10-roofline-full}
-\begin{itemize}
-\item \texttt{synth\_rare}: \vbase{}/\opttwo{} $\approx$25 GFLOP/s, \optone{} 48--49 GFLOP/s: \textbf{2$\times$ more useful work per second}; all right of the knee (36--78 FLOP/B), compute-bound.
-\item \optone{} reaches 65--66\% of the SSE2 peak, only 8\% of the AVX-512 peak. \texttt{brainweb}: 5.6--5.9 GFLOP/s.
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Speedup over \vseq{} --- diagonal model}
-\perfplot{P2-speedup-diagonal}
-\begin{itemize}
-\item On 8 cores 6.8--7.7$\times$; keeps scaling across nodes: \textbf{26.6--29.2$\times$ on 32 cores}, efficiency 0.83--0.91, for all three versions.
-\item \texttt{brainweb}: on 1 core the parallel versions are already 1.09--1.12$\times$ faster than \vseq{}.
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Speedup over \vseq{} --- full model}
-\perfplot{P2-speedup-full}
-\begin{itemize}
-\item \vbase{}, \opttwo{}: \textbf{24.1--25.2$\times$} (eff.\ 0.75--0.79); on 1 core 0.85--0.87 (extra time in the M-step).
-\item \optone{}: \textbf{$\approx$50$\times$} on \texttt{synth\_rare} (49.1--50.0, eff.\ $\approx$1.55). Not superlinear: 1.73$\times$ faster on 1 core $\times$ $\approx$29$\times$ from 1 to 32 cores. \texttt{brainweb} ($D=1$): 27.3$\times$.
-\end{itemize}
+\begin{frame}{Speedup over \vseq{}}
+\pairplot{P2-speedup-diagonal}{P2-speedup-full}
+{\infobox[good]{32 cores: 26.6--29.2$\times$}{efficiency 0.83--0.91, all three versions}}
+{\infobox[good]{\optone{}: $\approx$50$\times$}{baseline, \opttwo{}: 24--25$\times$}}
 \end{frame}
 
 \begin{frame}{Parallel efficiency}
-\begin{columns}[c]
-\begin{column}{0.5\textwidth}
-\centering\small\textbf{Diagonal}\\
-\includegraphics[width=\textwidth]{../../results/plots/performance/P3-efficiency-diagonal.pdf}
-\end{column}
-\begin{column}{0.5\textwidth}
-\centering\small\textbf{Full}\\
-\includegraphics[width=\textwidth]{../../results/plots/performance/P3-efficiency-full.pdf}
-\end{column}
-\end{columns}
-\begin{itemize}
-\item Efficiency = speedup / cores, against \vseq{} of the same model and dataset.
-\item Going from 8 to 16 cores (1 $\to$ 2 nodes) costs as much as the other doublings: up to 4 nodes the network does not slow down the scaling.
-\end{itemize}
+\pairplot{P3-efficiency-diagonal}{P3-efficiency-full}
+{\infobox{Efficiency = speedup / cores}{against \vseq{} of the same model}}
+{\infobox[good]{8 $\to$ 16 cores (1 $\to$ 2 nodes)}{costs like any other doubling}}
 \end{frame}
 
-\begin{frame}{Speedup and number of rows --- diagonal model}
-\perfplot{P12-size-diagonal}
-\begin{itemize}
-\item All datasets (also the short ones) $\Rightarrow$ a trend. $<300$ rows: one node is better (0.14--0.38 on 32 cores); $\ge10^6$ rows: 25.4--28.9 on 32 cores.
-\item \texttt{gene\_rnaseq}: 801 rows but $D=20\,264$ $\Rightarrow$ 14.4 on 32 cores. What matters is the work per iteration.
-\end{itemize}
+\begin{frame}{Weak scaling (250\,000 rows per core)}
+\pairplot{P5-weak-diagonal}{P5-weak-full}
+{\infobox[good]{2 nodes: efficiency 0.87--0.88}{the second node costs almost nothing}}
+{\infobox[good]{2 nodes: efficiency 0.90--0.92}{as on 8 cores}}
 \end{frame}
 
-\begin{frame}{Speedup and number of rows --- full model}
-\perfplot{P12-size-full}
-\begin{itemize}
-\item $<300$ rows: 0.44--1.04 on 32 cores; $10^5$--$5\cdot10^5$: 20--25; $\ge10^6$: 24.1--26.5 (\vbase{}, \opttwo{}).
-\item \optone{}: higher from a few thousand rows up, because it is faster already on 1 core: up to 62.1 on 32 cores.
-\end{itemize}
+% ---- Why the optimizations behave as they do
+\begin{frame}{Gain of the optimizations (time / baseline)}
+\pairplot{P9-opt-gain-diagonal}{P9-opt-gain-full}
+{\infobox{Almost no gain}{\optone{} 0.97--0.99, \opttwo{} 0.97--1.05}}
+{\infobox[good]{\optone{}: 0.48--0.51 ($\approx$2$\times$)}{\opttwo{}: 0.98--1.02}}
 \end{frame}
 
-\begin{frame}{Gain of the optimizations --- diagonal model}
-\perfplot{P9-opt-gain-diagonal}
-\begin{itemize}
-\item Time over \vbase{} on 32 cores, long datasets. \optone{} 0.97--0.99 (at most 3\% faster): reads the data once, but the speed of the computation is the same.
-\item \opttwo{} 0.97--1.05: it reduces only the communication, a small part of the time.
-\end{itemize}
+\begin{frame}{Where the time goes}
+\pairplot{P8-breakdown-diagonal}{P8-breakdown-full}
+{\infobox{$t_{\mathrm{comm}}$ $\le$ 11\%}{M-step $\approx$ a quarter of the run}}
+{\infobox{$t_{\mathrm{comm}} < 2\%$}{the computation is the part to reduce}}
 \end{frame}
 
-\begin{frame}{Gain of the optimizations --- full model}
-\perfplot{P9-opt-gain-full}
-\begin{itemize}
-\item \optone{}: \textcolor{good}{\textbf{0.48--0.51}} on the synthetic files (1.95--2.07$\times$), from the blocks of rows, at every core count. 0.88 on \texttt{brainweb} ($D=1$).
-\item \opttwo{}: 0.98--1.02, as in the diagonal model.
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Where the time goes --- diagonal model}
-\perfplot{P8-breakdown-diagonal}
-\begin{itemize}
-\item $t_{\mathrm{comm}}$ (\emph{includes the wait} for the slowest rank): $\le$ 8\% on one node, $\le$ 11\% on 32 cores (\texttt{brainweb}); 3.5--6.5\% on the synthetic files on 32 cores.
-\item M-step $\approx$ a quarter of the run on the synthetic files. Reading the dataset $\le$ 1\%.
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Where the time goes --- full model}
-\perfplot{P8-breakdown-full}
-\begin{itemize}
-\item $t_{\mathrm{comm}}$ $<$ 2\% on \texttt{synth\_rare}: the part to reduce is the computation.
-\item \vbase{}, \opttwo{}: M-step $\approx$40\% (31--32\% in \vseq{}); on 1 core 1162 and 1168 s vs 1009 s on \texttt{synth\_rare\_p16}. \optone{}: one fused pass, almost all ``E-step''.
-\end{itemize}
+\begin{frame}{Roofline (one node, 8 cores)}
+\pairplot{P10-roofline-diagonal}{P10-roofline-full}
+{\infobox{All versions $\approx$ 23 GFLOP/s}{\optone{} raises the intensity, not the speed}}
+{\infobox[good]{\optone{}: 48--49 GFLOP/s}{2$\times$ the baseline, compute-bound}}
 \end{frame}
 
 \begin{frame}{Communication: wait vs collectives}
-\small
-Per-rank compute times are logged $\Rightarrow$ $t_{\mathrm{comm}}$ split into \textbf{wait} (slowest $-$ fastest rank) and real cost of the \textbf{collectives}. Per iteration, 32 cores (4 nodes, \texttt{scatter:excl}), medians over the long datasets:
-
-\medskip
 \centering
+\infobox{$t_{\mathrm{comm}}$ = \textbf{wait} (slowest $-$ fastest rank) + \textbf{collectives}}{per iteration, 32 cores (4 nodes, \texttt{scatter:excl}), medians}
+\small
 \begin{tabular}{llccc}
 \toprule
 Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
@@ -727,138 +620,125 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 \bottomrule
 \end{tabular}
 
-\raggedright
-\begin{itemize}
-\item \opttwo{} does what it was designed for, \textbf{but} the collectives are \textbf{at most 4\%} of an iteration.
-\item With more threads per rank the \textbf{wait} dominates: up to $\approx$110 ms per iteration (\vbase{}, \opttwo{}), against $<$7 ms for the collectives.
-\end{itemize}
+\vspace{6pt}
+\boxrowII
+{\infobox[good]{\opttwo{} works}{fastest collectives\\ but they are $\le$ 4\% of an iteration}}
+{\infobox[bad]{The wait dominates}{more threads per rank: up to $\approx$110 ms\\ vs $<$ 7 ms for the collectives}}
 \end{frame}
 
-\begin{frame}{Load imbalance --- diagonal model}
-\perfplot{P11-imbalance-diagonal}
-\begin{itemize}
-\item \opttwo{} on \texttt{synth\_overlap\_p16}; number = how much longer the slowest rank computes than the average.
-\item 1 thread per rank: $\le$ 1.3\%. 2 or 4 threads per rank: 6--26\%, and the average also grows (1 node: 18.3 s with 8$\times$1, 27.1 s with 2$\times$4).
-\end{itemize}
+% ---- How to configure a run
+\begin{frame}{Ranks $\times$ threads on one node}
+\pairplot{P7-ranks-threads-diagonal}{P7-ranks-threads-full}
+{\infobox{Best: 8 ranks $\times$ 1 thread}{other splits 35--72\% slower}}
+{\infobox{Best: 8 ranks $\times$ 1 thread}{other splits 10.5--35\% slower}}
 \end{frame}
 
-\begin{frame}{Load imbalance --- full model}
-\perfplot{P11-imbalance-full}
-\begin{itemize}
-\item \opttwo{} on \texttt{synth\_rare\_p16}. 1 thread per rank: $\le$ 0.2\%.
-\item 2 or 4 threads per rank: 1.6--2.4\% on one node, 5.8--8.9\% on 2 and 4 nodes; average on 1 node 159 s (8$\times$1) to 204 s (2$\times$4).
-\end{itemize}
+\begin{frame}{Load imbalance (slowest rank vs average)}
+\pairplot{P11-imbalance-diagonal}{P11-imbalance-full}
+{\infobox[bad]{2--4 threads per rank: 6--26\%}{1 thread per rank: $\le$ 1.3\%}}
+{\infobox{2--4 threads per rank: up to 8.9\%}{1 thread per rank: $\le$ 0.2\%}}
 \end{frame}
 
-\begin{frame}{Ranks $\times$ threads on one node --- diagonal model}
-\sideplot[0.48]{performance/P7-ranks-threads-diagonal.pdf}{%
-\opttwo{} on \texttt{synth\_overlap\_p16}, 8 cores, \texttt{pack:excl}; red border = fastest.
-\begin{itemize}
-\item Best: 8 ranks $\times$ 1 thread, 0.131 s per iteration (145 iterations $\approx$ 19 s).
-\item The other splits: 0.176--0.225 s, 35--72\% slower (false sharing of \opttwo{} with threads).
-\item 1 $\times$ 8 is second, but excluded everywhere: with 1 rank per node the runs did not start on several nodes (Open MPI binding).
-\end{itemize}}
-\end{frame}
-
-\begin{frame}{Ranks $\times$ threads on one node --- full model}
-\sideplot[0.48]{performance/P7-ranks-threads-full.pdf}{%
-\opttwo{} on \texttt{synth\_rare\_p16}, 8 cores, \texttt{pack:excl}.
-\begin{itemize}
-\item Best: 8 ranks $\times$ 1 thread, 5.32 s per iteration.
-\item The other splits: 5.88--7.19 s, 10.5--35\% slower: a smaller difference than in the diagonal model (up to 72\%).
-\item 1 $\times$ 8 is again second (5.88 s), excluded for the same reason.
-\end{itemize}}
-\end{frame}
-
-\begin{frame}{The four PBS placements --- diagonal model}
-\sideplot[0.48]{performance/P6-placement-diagonal.pdf}{%
-\opttwo{} on \texttt{synth\_overlap\_p16}, 2 ranks $\times$ 4 threads per node. \texttt{pack}: all cores on one node (96 cores); \texttt{scatter}: really 2 or 4 nodes; hatched = reserved (\texttt{excl}).
-\begin{itemize}
-\item Shared \texttt{scatter}: slowest, $\approx$0.21 s per iteration (1.7--3.7$\times$ the others), up to 46\% spread on 4 nodes.
-\item Reserved \texttt{scatter}: fastest on 2 and 4 nodes (0.111 and 0.056 s).
-\item One node: the two bars differ by $\approx$8\%, within the 11\% spread.
-\end{itemize}}
-\end{frame}
-
-\begin{frame}{The four PBS placements --- full model}
-\sideplot[0.48]{performance/P6-placement-full.pdf}{%
-\opttwo{} on \texttt{synth\_rare\_p16}, same placements.
-\begin{itemize}
-\item Shared \texttt{scatter}: 9.0 s per iteration on 2 nodes, 2.4--2.8$\times$ the others. 4 nodes: reserved \texttt{scatter} fastest (2.05 s); 2 nodes: reserved \texttt{pack} (3.20 s).
-\item One node: shared $\approx$10\% slower (spread 3--4\%).
-\item Median spread of the repetitions: 1.6\% \texttt{pack} vs 1.0\% \texttt{pack:excl}; 22\% \texttt{scatter} vs 2.4\% \texttt{scatter:excl} $\Rightarrow$ the figures use only reserved nodes.
-\end{itemize}}
-\end{frame}
-
-\begin{frame}{Weak scaling --- diagonal model}
-\sideplot[0.48]{performance/P5-weak-diagonal.pdf}{%
-\texttt{synth\_overlap\_p$C$} on $C$ cores: always $250\,000$ rows per core. Efficiency = own time on 1 core (\texttt{p01}) / time on $C$ cores; ideal = 1.
-\begin{itemize}
-\item One node: from 0.94--0.99 (2 cores) to 0.88--0.90 (8 cores); time per iteration from 0.058 s to 0.064--0.066 s.
-\item 2 nodes (16 cores): 0.87--0.88, as on 8 cores: the second node costs almost nothing.
-\item Same trend for the three versions.
-\end{itemize}}
-\end{frame}
-
-\begin{frame}{Weak scaling --- full model}
-\sideplot[0.48]{performance/P5-weak-full.pdf}{%
-Same files \texttt{synth\_overlap\_p$C$}.
-\begin{itemize}
-\item One node: from 0.99 (2 cores) to 0.90--0.91 (8 cores).
-\item 2 nodes (16 cores): 0.90--0.92, as on 8 cores.
-\item \optone{} $\approx$2$\times$ faster (0.20 s vs 0.42 s of \vbase{} per iteration on 1 core), but same efficiency: every version is compared with itself.
-\end{itemize}}
+\begin{frame}{The four PBS placements}
+\pairplot{P6-placement-diagonal}{P6-placement-full}
+{\infobox[bad]{Shared \texttt{scatter}: slowest}{1.7--3.7$\times$ the others}}
+{\infobox[bad]{Shared \texttt{scatter}: 2.4--2.8$\times$ slower}{spread 22\% vs 2.4\% with \texttt{excl}}}
 \end{frame}
 
 % =====================================================================
 \section{Discussion and conclusion}
 
 \begin{frame}{Discussion}
-\small
-\begin{description}
-\item[Size decides] What matters is the work per iteration, not whether the data are real or synthetic. Real medical tables: at most 0.19 s on 32 cores, \vseq{} is enough. Large data: up to 29.4$\times$ (diagonal) and 52.5$\times$ (full) on 32 cores.
-\item[Computation is the bottleneck] \optone{} full: blocks of rows, 2$\times$ more useful FLOP/s, $\approx$2$\times$ faster than \vbase{} at every core count. Diagonal: \optone{} within 8\% of \vbase{}.
-\item[Communication is not] \opttwo{} removes most of the collective cost, but collectives are $\le$4\% of an iteration. Its regime (short iterations on many nodes) is exactly the noisy one we excluded.
-\item[Threads need care] \vbase{}, \opttwo{}: 1 thread per rank is fastest; with threads false sharing (and, full, Cholesky on one thread) makes ranks imbalanced. Not the memory: 2/4/6-channel nodes within 2\%.
-\end{description}
+\centering
+% Four findings as a staircase, read top-left to bottom-right
+\begin{tikzpicture}[
+  card/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,text width=4.2cm,minimum height=1.45cm,
+               align=flush center,font=\scriptsize,inner sep=4pt,execute at begin node={\hyphenpenalty=10000}},
+  ok/.style={card,draw=good,fill=good!12},
+  ko/.style={card,draw=bad!70,fill=bad!6}]
+  \node[card] (sz) at (-4.75,2.55) {{\footnotesize\textbf{Size decides}}\\[3pt]
+     work per iteration matters most\\
+     small tables: sequential is enough\\
+     large data: up to \textbf{29$\times$} / \textbf{52$\times$}};
+  \node[ok] (cp) at (-1.6,0.85) {{\footnotesize\textbf{Computation is the bottleneck}}\\[3pt]
+     full: \optone{} $\Rightarrow$ \textbf{2$\times$} useful FLOP/s\\
+     diagonal: \optone{} within 8\%};
+  \node[card] (cm) at (1.6,-0.85) {{\footnotesize\textbf{Communication is not}}\\[3pt]
+     \opttwo{} cuts most collective cost\\
+     collectives: $\le$ 4\% of an iteration};
+  \node[ko] (th) at (4.75,-2.55) {{\footnotesize\textbf{Threads need care}}\\[3pt]
+     1 thread per rank is fastest\\
+     threads: false sharing $\Rightarrow$ imbalance};
+  % arrow: computation -> communication
+  \draw[-{Latex[length=2.5mm]},line width=1.2pt,accentdark] (cp.east) -| (cm.north);
+\end{tikzpicture}
 \end{frame}
 
 \begin{frame}{Comparison with related work}
-\small
-Only speedups measured in the same conditions as the paper (same reference, same kind of parallelism).
-\begin{itemize}
-\item \textbf{Sanderson \& Curtin} (OpenMP, diagonal, 16 threads): efficiency $\approx$0.63. Our \vbase{} with 8 threads: 0.39--0.53 (lower, false sharing); \optone{}: 0.91--0.94 (higher).
-\item \textbf{Lee et al.\ 2016} (one thread per cluster, 4 cores): 2--2.5$\times$. Ours with 4 threads: \vbase{} 2.2--3.6$\times$, \opttwo{} 2.3--3.7$\times$, \optone{} 3.6--3.8$\times$; rows, not clusters, so we scale beyond $K$ cores.
-\item \textbf{Lee et al.\ 2020} (2--3 machines, 202 rows): 2--4.5\% gain. Same on our smallest tables; on large data \optone{} is 3.7--4.0$\times$ faster on 4 nodes than on one.
-\item \textbf{Kwedlo} (blocked full model, 24 cores): 1.75--2.75$\times$ over his unblocked version. Our \optone{} full: 2.0--2.1$\times$ over \vbase{}, inside his range.
-\end{itemize}
+\centering
+% One row per paper: their result (gray) -> our result in the same conditions (orange) -> verdict
+\begin{tikzpicture}[
+  cell/.style={rounded corners=3pt,line width=0.6pt,minimum height=1.05cm,align=flush center,font=\footnotesize,inner sep=3pt,
+               execute at begin node={\hyphenpenalty=10000}},
+  paper/.style={cell,text width=3.2cm,draw=none,fill=none},
+  theirs/.style={cell,text width=2.5cm,draw=gray!70,fill=gray!10},
+  ours/.style={cell,text width=3.2cm,draw=accent,fill=accent!8},
+  verdict/.style={cell,text width=1.9cm,minimum height=0.6cm},
+  head/.style={font=\small\bfseries,text=accentdark}]
+  \node[head] at (-5.15,2.45) {Paper (setting)};
+  \node[head] at (-1.55,2.45) {Theirs};
+  \node[head] at (1.95,2.45)  {Ours, same conditions};
+  \node[head] at (5.55,2.45)  {Verdict};
+  \draw[gray!50] (-6.9,2.1) -- (6.7,2.1);
+  \node[paper] (p) at (-5.15,1.45) {\textbf{Sanderson \& Curtin}\\ {\scriptsize OpenMP, diagonal, 16 thr.}};
+  \node[theirs] (t) at (-1.55,1.45) {efficiency $\approx$ 0.63};
+  \node[ours]   (o) at (1.95,1.45) {baseline 0.39--0.53\\ \textbf{\optone{} 0.91--0.94}};
+  \node[verdict,fill=good!15,draw=good] at (5.55,1.45) {\textbf{\optone{} higher}};
+  \draw[-{Latex[length=2mm]},line width=0.9pt,gray!80!black] (t) -- (o);
+  \node[paper] (p) at (-5.15,0.15) {\textbf{Lee et al.\ 2016}\\ {\scriptsize 1 thread per cluster, 4 cores}};
+  \node[theirs] (t) at (-1.55,0.15) {2--2.5$\times$};
+  \node[ours]   (o) at (1.95,0.15) {\textbf{2.2--3.8$\times$}\\ beyond $K$ cores};
+  \node[verdict,fill=good!15,draw=good] at (5.55,0.15) {\textbf{higher}};
+  \draw[-{Latex[length=2mm]},line width=0.9pt,gray!80!black] (t) -- (o);
+  \node[paper] (p) at (-5.15,-1.15) {\textbf{Lee et al.\ 2020}\\ {\scriptsize 2--3 machines, 202 rows}};
+  \node[theirs] (t) at (-1.55,-1.15) {2--4.5\% gain};
+  \node[ours]   (o) at (1.95,-1.15) {same on small tables\\ \textbf{3.7--4.0$\times$} on 4 nodes};
+  \node[verdict,fill=good!15,draw=good] at (5.55,-1.15) {\textbf{same / higher}};
+  \draw[-{Latex[length=2mm]},line width=0.9pt,gray!80!black] (t) -- (o);
+  \node[paper] (p) at (-5.15,-2.45) {\textbf{Kwedlo}\\ {\scriptsize blocked full model, 24 cores}};
+  \node[theirs] (t) at (-1.55,-2.45) {1.75--2.75$\times$\\ over unblocked};
+  \node[ours]   (o) at (1.95,-2.45) {\optone{} full\\ \textbf{2.0--2.1$\times$} over baseline};
+  \node[verdict,fill=accent!15,draw=accent] at (5.55,-2.45) {\textbf{in range}};
+  \draw[-{Latex[length=2mm]},line width=0.9pt,gray!80!black] (t) -- (o);
+\end{tikzpicture}
 \end{frame}
 
 \begin{frame}{Conclusion and future work}
-\begin{columns}[T]
-\begin{column}{0.52\textwidth}
-\small
-\textbf{Results}
-\begin{itemize}
-\item Hybrid MPI + OpenMP EM, 2 models $\times$ 4 versions, \textbf{correct} in all 14\,259 runs (relative $\Delta\mathcal{L}<10^{-8}$).
-\item Speedup on 32 cores: \textbf{27--29$\times$} diagonal, \textbf{24--25$\times$} full, \textbf{$\approx$50$\times$} full with \optone{} (synthetic files).
-\item Weak scaling efficiency $\ge$ 0.87 up to 16 cores.
-\item Optimizing the computation pays; optimizing the communication works but is marginal here.
-\item With threads the split matters: \vbase{}, \opttwo{} up to 1.9$\times$ slower on one node, 4.0$\times$ on 4 nodes; \optone{} within 8\%.
-\end{itemize}
-\end{column}
-\begin{column}{0.46\textwidth}
-\small
-\textbf{Future work}
-\begin{itemize}
-\item Combine \optone{} and \opttwo{}.
-\item Automatic choice of model/version/layout from the dataset (size, correlations, memory, BIC on a sample).
-\item Make the full model possible for large $D$ (shared sums, covariances split among ranks).
-\item Rows distributed by measured rank speed.
-\item Blocked full model on GPUs; more nodes, larger real data.
-\end{itemize}
-\end{column}
-\end{columns}
+\centering
+\begin{tikzpicture}[
+  card/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,text width=6.3cm,minimum height=2.15cm,
+               align=flush center,font=\footnotesize,inner sep=5pt,execute at begin node={\hyphenpenalty=10000}},
+  ok/.style={card,draw=good,fill=good!12},
+  ko/.style={card,draw=bad!70,fill=bad!6},
+  kpi/.style={ok,text width=2.75cm,minimum height=1.6cm},
+  head/.style={font=\small\bfseries,text=accentdark,anchor=west}]
+  % ---- left: results as key numbers
+  \node[head] at (-6.95,2.45) {Results};
+  \node[kpi] at (-5.15,1.45) {{\large\textbf{Correct}}\\[2pt] all 14\,259 runs\\ $\Delta\mathcal{L}<10^{-8}$};
+  \node[kpi] at (-1.95,1.45) {{\large\textbf{27--29$\times$}}\\[2pt] diagonal\\ on 32 cores};
+  \node[kpi] at (-5.15,-0.25) {{\large\textbf{$\approx$50$\times$}}\\[2pt] full with \optone{}\\ on 32 cores};
+  \node[kpi] at (-1.95,-0.25) {{\large\textbf{$\ge$ 0.87}}\\[2pt] weak scaling\\ efficiency};
+  \node[card,text width=6.0cm,minimum height=1.0cm] at (-3.55,-1.75) {optimizing the \textbf{computation} pays\\ optimizing the \textbf{communication} is marginal here};
+  % ---- right: future work
+  \node[head] at (0.75,2.45) {Future work};
+  \node[card,text width=5.9cm,minimum height=4.5cm,anchor=north,align=flush left] at (3.85,2.15) {%
+     \textbullet\ combine \optone{} and \opttwo{}\\[4pt]
+     \textbullet\ automatic choice of model, version\\ \phantom{\textbullet\ }and layout from the dataset\\[4pt]
+     \textbullet\ full model for large $D$\\ \phantom{\textbullet\ }(covariances split among ranks)\\[4pt]
+     \textbullet\ rows distributed by rank speed\\[4pt]
+     \textbullet\ blocked full model on GPUs\\[4pt]
+     \textbullet\ more nodes, larger real data};
+\end{tikzpicture}
 \end{frame}
 
 \begin{frame}[standout]
@@ -1482,6 +1362,36 @@ $>$ 1 s & 1.7\% (1.0\% one exclusive node, 2.4\% reserved multi-node) \\
 \item Stop at 4 nodes. Binaries compiled without \texttt{-march} (SSE2): AVX-512 left on the table.
 \item Roofline FLOP/bytes are an analytic lower bound.
 \end{itemize}
+\end{frame}
+
+\begin{frame}{Backup: Cost as $K$ and $D$ grow}
+\pairplot{P1-sweep-diagonal}{P1-sweep-full}
+{\infobox{$K\times2$ $\Rightarrow$ time $\times$1.9--2.0}{$D\times10$ $\Rightarrow$ only $\times3$ (exp, log do not depend on $D$)}}
+{\infobox{$K\times2$ $\Rightarrow$ time $\times$1.9--2.0}{$D$: 5 $\to$ 50 $\Rightarrow$ $\times19$, towards $D^2$}}
+\end{frame}
+
+\begin{frame}{Backup: Speedup and number of rows}
+\pairplot{P12-size-diagonal}{P12-size-full}
+{\infobox{$\ge10^6$ rows: 25--29$\times$ on 32 cores}{$<300$ rows: one node is better}}
+{\infobox{$\ge10^6$ rows: 24--26.5$\times$ on 32 cores}{\optone{}: up to 62$\times$}}
+\end{frame}
+
+\begin{frame}{Backup: centroids}
+\begin{columns}[c]
+\begin{column}{0.36\textwidth}
+\centering\small\textbf{Diagonal}\\
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{../../results/plots/cluster/C4-centroids-diagonal.pdf}
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering\small\textbf{Full}\\
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{../../results/plots/cluster/C4-centroids-full.pdf}
+\end{column}
+\begin{column}{0.25\textwidth}
+\infobox{Heatmap}{standardized mean\\ rows = variables\\ columns = clusters}
+\infobox{\texttt{cardiotoco\-graphy}}{big clusters near the mean\\ small ones (1--6\%) far}
+\infobox{\texttt{synth\_overlap}}{full: means close\\ diagonal: 2 small clusters far}
+\end{column}
+\end{columns}
 \end{frame}
 
 \begin{frame}{AI statement}
