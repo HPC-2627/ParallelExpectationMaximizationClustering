@@ -480,36 +480,32 @@ full: \textbf{serial} Cholesky}}
 \end{frame}
 
 \begin{frame}{Datasets}
-\footnotesize
-\begin{columns}[T]
-\begin{column}{0.5\textwidth}
-\textbf{10 real datasets} (UCI, OpenML, BrainWeb), mostly medical: from 270 rows to 11.9 M voxels, $D$ from 1 to 20\,264. Z-score, numeric columns only.
+\centering
+\begin{tikzpicture}[
+  card/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
+               align=center,font=\footnotesize,inner sep=4pt,
+               execute at begin node={\hyphenpenalty=10000}},
+  bad/.style={card,draw=bad!70,fill=bad!6},
+  ok/.style={card,draw=good,fill=good!12},
+  head/.style={font=\small\bfseries,text=accentdark,anchor=west},
+  flow/.style={-{Latex[length=2mm]},line width=0.9pt,gray!80!black}]
+  % ---- left: real datasets, then the problem they raise
+  \node[head] at (-7.0,2.45) {Real datasets};
+  \node[card,text width=4.05cm,minimum height=1.3cm] (r) at (-4.8,1.3) {\textbf{10 datasets}, mostly medical\\ UCI, OpenML, BrainWeb\\ $N$: 270 -- 11.9 M, $D$: 1 -- 20\,264};
+  \node[bad,text width=4.05cm,minimum height=1.15cm,below=0.75cm of r]  (s) {\textbf{9 of 10: $\le$ 254\,000 rows}\\ on 32 cores: 0.7 ms -- 0.19 s\\ $\Rightarrow$ mostly noise};
+  \node[ok,text width=4.05cm,minimum height=1.15cm,below=0.2cm of s]   (b) {only \textbf{\texttt{brainweb}} is large enough\\ MRI, $N=11.9$ M, $D=1$, $K=12$};
+  \node[head,text=bad,anchor=south west] at ([yshift=2pt]s.north west) {Problem};
+  % ---- right: synthetic profiles and the scaling experiments
+  \node[head] at (-1.85,2.45) {Synthetic (known GMM, seed 42)};
+  \node[card,text width=2.5cm,minimum height=2.45cm,anchor=north] at (-0.47,2.15) {\texttt{\textbf{clean}}\\[1pt] {\scriptsize easy $\cdot$ $K{=}4$, $D{=}10$\\ well separated\\ equal weights}\\[4pt] \textcolor{accentdark}{\textbf{Goal}}: \textbf{correctness}\\ {\scriptsize $K$ sweep}};
+  \node[card,text width=2.5cm,minimum height=2.45cm,anchor=north] at (2.58,2.15) {\texttt{\textbf{overlap}}\\[1pt] {\scriptsize realistic $\cdot$ $K{=}5$, $D{=}20$\\ overlapping\\ correlated features}\\[4pt] \textcolor{accentdark}{\textbf{Goal}}: \textbf{scaling}\\ {\scriptsize diagonal model}};
+  \node[card,text width=2.5cm,minimum height=2.45cm,anchor=north] at (5.63,2.15) {\texttt{\textbf{rare}}\\[1pt] {\scriptsize hard $\cdot$ $K{=}6$, $D{=}50$\\ one 1\% cluster\\ + outliers}\\[4pt] \textcolor{accentdark}{\textbf{Goal}}: \textbf{scaling}\\ {\scriptsize full model, stability}};
+  \node[card,text width=8.55cm,minimum height=1.6cm] at (2.58,-1.65) {\textbf{Weak scaling}: $N=250\,000\cdot C$, $C\in\{1,2,4,8,16\}$ cores\\[3pt]
+     \textbf{Strong scaling}: 2 M and 4 M rows on 1--32 cores\\[3pt]
+     \textbf{Sweeps} over $K$ and $D$ ($N{=}250\,000$)};
+\end{tikzpicture}
 
-\medskip
-\alert{Problem}: 9 of 10 have $\le$ 254\,000 rows $\Rightarrow$ on 32 cores runs of 0.7 ms -- 0.19 s, mostly noise (median spread 8.2\% below 10 ms).
-
-\medskip
-Only \texttt{brainweb} (MRI, $N=11.9$ M, $D=1$, $K=12$) is large enough.
-\end{column}
-\begin{column}{0.5\textwidth}
-\textbf{Synthetic} (known GMM, clinical-like variables, seed 42):
-
-\smallskip
-\begin{tabular}{lccc}
-\toprule
-& \texttt{clean} & \texttt{overlap} & \texttt{rare} \\
-\midrule
-$K$ / $D$ & 4 / 10 & 5 / 20 & 6 / 50 \\
-Cov. & diag. & correlated & diag. \\
-Tests & correct. & limits of diag. & stability \\
-\bottomrule
-\end{tabular}
-
-\smallskip
-Weak scaling: $N=250\,000\cdot C$, $C\in\{1,2,4,8,16\}$ cores ($C=P\cdot T$); the suffix \texttt{\_p}$C$ of the file is the number of cores. Strong: \texttt{\_p08} (2 M) and \texttt{\_p16} (4 M) on 1--32 cores. Sweeps over $K$ and $D$ ($N=250\,000$).
-\end{column}
-\end{columns}
-\takeaway{Rule: a dataset is shown only if \emph{every} run lasts $\geq 1$ s (spread of a few \%). All 14\,259 runs are kept in the logs.}
+\takeaway{\textit{A dataset is shown only if every run lasts $\geq 1$ s. All 14\,259 runs are kept in the logs.}}
 \end{frame}
 
 \begin{frame}{Validation: convergence}
