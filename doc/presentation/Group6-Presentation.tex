@@ -254,7 +254,9 @@ Stop when $|\mathcal{L}-\mathcal{L}_{\mathrm{prev}}|\le\varepsilon|\mathcal{L}|$
 \end{frame}
 
 \begin{frame}{Diagonal vs full model}
-\small
+\centering
+% only the comparison table, stretched to fill the slide
+{\renewcommand{\arraystretch}{1.9}%
 \resizebox{\textwidth}{!}{\begin{tabular}{lll}
 \toprule
 & \textbf{Diagonal} & \textbf{Full} \\
@@ -265,15 +267,7 @@ Covariance update & $\sigma^2_{kd}=\tfrac1{N_k}\sum_i r_{ik}x_{id}^2-\mu_{kd}^2$
 Safeguard & $\sigma^2_{kd}\ge\delta$ & $\delta$ on the diagonal of $\Sigma_k$ \\
 FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
 \bottomrule
-\end{tabular}}
-
-\bigskip
-\textbf{Full model: never invert $\Sigma_k$}
-\begin{itemize}
-\item Once per cluster and iteration: Cholesky $\Sigma_k=L_kL_k^\top$ ($D^3/3$ FLOPs).
-\item Per point: forward substitution $L_k z=x_i-\mu_k$ ($\approx D^2$ FLOPs), Mahalanobis $=\|z\|^2$, $\ln\det\Sigma_k=2\sum_d\ln L_{k,dd}$.
-\item If a pivot is $\le 0$: jitter $\delta$ on the diagonal, $\times10$ until it succeeds (as \texttt{reg\_covar} in scikit-learn); above $10^6$ the program stops.
-\end{itemize}
+\end{tabular}}}
 \end{frame}
 
 % =====================================================================
@@ -281,6 +275,9 @@ FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
 
 \begin{frame}{Eight programs: four versions per model}
 \small
+\centering
+% only the versions table, rows spaced out to fill the slide
+{\renewcommand{\arraystretch}{1.6}%
 \begin{tabular}{lp{0.70\textwidth}}
 \toprule
 \textbf{Version} & \textbf{What it is} \\
@@ -290,41 +287,39 @@ FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
 \optone{} (\textbf{computation}) & fused E+M step in one pass, one parallel region per iteration, no false sharing; \emph{full}: blocks of $B=64$ rows + SIMD forward substitution \\
 \opttwo{} (\textbf{communication}) & ONE \texttt{MPI\_Allreduce} per iteration ($\mathcal{L}$ in the same buffer); \emph{full}: only the lower triangle of $\sum r xx^\top$ \\
 \bottomrule
-\end{tabular}
-
-\bigskip
-\begin{itemize}
-\item Each optimization starts from \vbase{} of its own model and changes \textbf{one aspect only} $\Rightarrow$ its effect is isolated.
-\item In all 14\,259 runs the parallel versions reach the \textbf{same iterations and the same $\mathcal{L}$} as \vseq{} (relative difference $<10^{-8}$).
-\end{itemize}
+\end{tabular}}
 \end{frame}
 
 \begin{frame}{Foster's methodology}
-\begin{columns}[T]
-\begin{column}{0.55\textwidth}
-\footnotesize
-\begin{description}
-\item[Partitioning] task = one row of $X$ (E-step independent per row, M-step = sum over rows).
-\item[Communication] only $\mathcal{L}$ and the M-step sums are global $\Rightarrow$ a \textbf{reduction} is enough.
-\item[Agglomeration] $N$ rows in $P$ contiguous blocks, one per MPI rank; inside a rank one chunk per thread (\texttt{schedule(static)}: every row costs the same). Each rank \textbf{reads only its own block} from the file: no scatter.
-\item[Mapping] parameters \textbf{replicated}; every rank recomputes them from the reduced sums $\Rightarrow$ \textbf{no broadcast}. Full model: every rank factorizes the $K$ matrices $\Sigma_k$ (small if $n_p\gg D$).
-\end{description}
-\end{column}
-\begin{column}{0.43\textwidth}
 \centering
-\begin{tikzpicture}[scale=0.7, every node/.style={font=\scriptsize}]
-  \foreach \r/\c in {0/accent!70,1/accent!50,2/accent!35,3/accent!20} {
-    \fill[\c] (0,-\r*1.0) rectangle (2.2,-\r*1.0-0.9);
-    \node at (1.1,-\r*1.0-0.45) {rank \r: $X_\r$};
-    \foreach \t in {0,1,2,3} \draw[white,thin] (2.2*\t/4,-\r*1.0) -- (2.2*\t/4,-\r*1.0-0.9);
-  }
-  \node[align=center] at (1.1,0.35) {$N$ rows $\times$ $D$};
-  \draw[-{Latex}] (2.4,-1.95) -- (3.3,-1.95);
-  \node[draw,rounded corners,fill=good!15,align=center] at (4.3,-1.95) {\texttt{MPI\_}\\\texttt{Allreduce}\\(sums, $\mathcal{L}$)};
-  \node[align=center] at (1.1,-4.3) {threads = slices\\of each block};
+% Top: the four Foster steps as a flow of boxes (one short message each)
+\begin{tikzpicture}[
+  fstep/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
+               text width=2.85cm,minimum height=2.75cm,align=center,font=\footnotesize,inner sep=4pt},
+  num/.style={circle,fill=accent,text=white,font=\scriptsize\bfseries,inner sep=1.5pt},
+  flow/.style={-{Latex[length=2.2mm]},accent,line width=1pt}]
+  \node[fstep] (p) {\textbf{Partitioning}\\[3pt] task = \textbf{one row}\\[2pt] E-step: independent\\ M-step: sum over rows};
+  \node[fstep,right=0.4cm of p] (c) {\textbf{Communication}\\[3pt] only sums and $\mathcal{L}$\\ are global\\[2pt] $\Rightarrow$ \textbf{one reduction}};
+  \node[fstep,right=0.4cm of c] (a) {\textbf{Agglomeration}\\[3pt] $P$ contiguous \textbf{blocks}\\ threads: \texttt{static}\\[2pt] own block read\\ from file: \textbf{no scatter}};
+  \node[fstep,right=0.4cm of a] (m) {\textbf{Mapping}\\[3pt] parameters \textbf{replicated}\\[2pt] recomputed from\\ the reduced sums\\ $\Rightarrow$ \textbf{no broadcast}};
+  \foreach \x/\y in {p/c,c/a,a/m} \draw[flow] (\x) -- (\y);
+  \foreach \x/\n in {p/1,c/2,a/3,m/4} \node[num] at (\x.north west) {\n};
 \end{tikzpicture}
-\end{column}
-\end{columns}
+
+\vspace{10pt}
+% Bottom: what one iteration looks like with this design
+\begin{tikzpicture}[every node/.style={font=\scriptsize},
+  flow/.style={-{Latex[length=2mm]},line width=0.8pt}]
+  \foreach \r/\c in {0/accent!70,1/accent!50,2/accent!35,3/accent!20} {
+    \node[fill=\c,minimum width=1.5cm,minimum height=0.7cm] (b\r) at (\r*1.6,0) {rank \r: $X_\r$};
+  }
+  \node[above=1pt of b1.north east] {$N$ rows split in $P$ blocks};
+  \node[draw,rounded corners,fill=good!15,align=center,right=0.9cm of b3] (r) {\texttt{MPI\_Allreduce}\\(sums, $\mathcal{L}$)};
+  \node[draw,rounded corners,fill=accent!8,draw=accent,align=center,right=0.9cm of r] (u) {every rank\\updates $\pi,\mu,\Sigma$};
+  \draw[flow] (b3) -- (r);
+  \draw[flow] (r) -- (u);
+\end{tikzpicture}
+
 \takeaway{Communication volume is $O(KD)$ or $O(KD^2)$ per iteration: it does \textbf{not} depend on $N$.}
 \end{frame}
 
