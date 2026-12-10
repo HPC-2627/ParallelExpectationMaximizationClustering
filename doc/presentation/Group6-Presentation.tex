@@ -324,22 +324,41 @@ FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
 \end{frame}
 
 \begin{frame}{\vbase{}: what every rank does}
-\footnotesize
-\begin{enumerate}
-\item Read own block $X_p$ ($\approx N/P$ rows). Initialization: every rank computes the same $K$ seeded indices, the owners copy the rows, one \texttt{Allreduce} (sum of zeros + rows) gives all $K$ rows to everyone.
-\item For $t=1\ldots T_{\max}$:
-  \begin{itemize}
-  \item \textbf{E-step}: \texttt{omp parallel for reduction(+:$\ell$)} over local rows, stores $r_{ik}$ ($n_p\times K$).
-  \item \texttt{MPI\_Allreduce}($\ell\to\mathcal{L}$, 1 double) $\to$ convergence test, \emph{same decision on all ranks}.
-  \item \textbf{M-step}: \texttt{omp parallel for reduction(+:acc[0:len])}, acc $=[N_k\,|\,S\,|\,Q]$ (array reduction: private copy per thread).
-  \item \texttt{MPI\_Allreduce}(acc): $K+2KD$ doubles (diag) or $K+KD+KD^2$ (full), packed in one buffer.
-  \item Every rank updates $\pi,\mu,\Sigma$ by itself.
-  \end{itemize}
-\item \texttt{MPI\_Gatherv} of the labels on rank 0 (only for evaluation, not timed).
-\end{enumerate}
-MPI called only outside parallel regions: \texttt{MPI\_THREAD\_FUNNELED}.
+\centering
+% One iteration as a flow: orange = OpenMP computation, green = MPI communication
+\begin{tikzpicture}[
+  comp/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
+               text width=2.25cm,minimum height=1.9cm,align=center,font=\scriptsize,inner sep=3pt},
+  comm/.style={comp,draw=good,fill=good!12},
+  side/.style={draw=gray!70,fill=gray!8,rounded corners=3pt,align=center,font=\scriptsize,inner sep=4pt},
+  flow/.style={-{Latex[length=2mm]},line width=0.9pt,gray!80!black}]
+  % the iteration loop
+  \node[comp] (e)  at (0,0)    {\textbf{E-step}\\[2pt] \texttt{omp for}\\ over local rows\\[2pt] stores $r_{ik}$};
+  \node[comm] (a1) at (2.75,0) {\textbf{Allreduce} $\mathcal{L}$\\[2pt] 1 double\\[2pt] same decision\\ on all ranks};
+  \node[comp] (m)  at (5.5,0)  {\textbf{M-step}\\[2pt] \texttt{omp for}\\ array reduction\\ $[N_k\,|\,S\,|\,Q]$};
+  \node[comm] (a2) at (8.25,0) {\textbf{Allreduce} sums\\[2pt] one packed buffer\\[2pt] $O(KD)$ / $O(KD^2)$};
+  \node[comp] (u)  at (11,0)   {\textbf{Update}\\[2pt] every rank\\ computes $\pi,\mu,\Sigma$\\ by itself};
+  \foreach \x/\y in {e/a1,a1/m,m/a2,a2/u} \draw[flow] (\x) -- (\y);
+  % loop back
+  \draw[flow,accent] (u.south) -- ++(0,-0.35) -| node[pos=0.25,below,font=\scriptsize,text=accent]{next iteration, $t\le T_{\max}$} (e.south);
+  % before and after the loop
+  \node[side] (s) at (0,2.05) {\textbf{Setup}: read own block $X_p$\\ seeded init, 1 Allreduce};
+  \node[side] (g) at (8.25,2.05) {\textbf{End}: \texttt{MPI\_Gatherv} labels\\ on rank 0 (not timed)};
+  \draw[flow] (s) -- (e);
+  \draw[flow] (a1.north) |- node[pos=0.75,above,font=\scriptsize]{converged} (g.west);
+\end{tikzpicture}
 
-\alert{Weak points}: two passes over the data, two synchronization points, per-thread buffers that can share a cache line (\texttt{malloc} does not align the array to a 64-byte line) $\Rightarrow$ \textbf{false sharing}; full model: $K$ Cholesky by the master thread only.
+\vspace{4pt}
+{\scriptsize MPI only outside parallel regions: \texttt{MPI\_THREAD\_FUNNELED}.}
+
+\vspace{6pt}
+% weak points that the two optimizations target
+\colorbox{bad!8}{\parbox{0.92\textwidth}{\small
+\textcolor{bad}{\textbf{Weak points}}\quad
+\textbf{2 passes} over data \;$\cdot$\;
+\textbf{2 sync points} \;$\cdot$\;
+\textbf{false sharing} \;$\cdot$\;
+full: \textbf{serial} Cholesky}}
 \end{frame}
 
 \begin{frame}{Optimization 1 --- computation}
