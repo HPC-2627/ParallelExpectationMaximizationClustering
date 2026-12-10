@@ -424,94 +424,59 @@ full: \textbf{serial} Cholesky}}
 \end{frame}
 
 \begin{frame}{Data dependence analysis}
-\footnotesize
-For every OpenMP loop of the six parallel programs: \textbf{detection, classification, removal} (Chandra et al.).
-\begin{columns}[T]
-\begin{column}{0.5\textwidth}
-\begin{itemize}
-\item \textbf{Privatization} --- anti/output deps on scratch buffers (\texttt{logp}, $z$, \texttt{buf}, block buffers): one slice / local array per thread.
-\item \textbf{Reduction} --- flow deps of $\mathcal{L}$ and acc: \texttt{reduction(+:ll)}, \texttt{reduction(+:acc[:len])}, \texttt{omp simd reduction}; between ranks \texttt{MPI\_Allreduce}.
-\item \textbf{End of a loop} --- $r$ written by E-step loop, read by M-step loop: implicit barrier/join.
-\end{itemize}
-\end{column}
-\begin{column}{0.5\textwidth}
-\begin{itemize}
-\item \textbf{Not removable} (recurrences):
-  \begin{enumerate}
-  \item EM loop over $t$: parallelism is \emph{inside} one iteration;
-  \item forward substitution: $z_a$ needs $z_0..z_{a-1}$;
-  \item Cholesky: element $(i,j)$ needs earlier ones.
-  \end{enumerate}
-  (2) and (3) are inside \emph{one} iteration of the parallel loop $\Rightarrow$ not loop-carried for it. \optone{} full still exploits parallelism around them: 8 rows per SIMD tile, $K$ factorizations split among threads.
-\end{itemize}
-\end{column}
-\end{columns}
-\takeaway{No unhandled dependence. Confirmed empirically: a race would give random, large differences, we see $<10^{-8}$.}
-\end{frame}
-
-\begin{frame}{Data dependences: summary of the six programs}
 \centering
-\scriptsize
-\renewcommand{\arraystretch}{1.05}
-\setlength{\tabcolsep}{4pt}
-\begin{adjustbox}{max width=\textwidth}
-\begin{tabular}{llllll}
-\toprule
-\textbf{Memory location} & \textbf{Programs} & \textbf{Loop} & \textbf{Carried?} & \textbf{Dataflow} & \textbf{Removal} \\
-\midrule
-\texttt{logp}, $z$ & \vbase{}, \opttwo{} & rows $i$ & yes & output, anti & privatization: one slice per thread \\
-\texttt{buf} & \optone{} diag. & rows $i$ & yes & output, anti & privatization: local array (stack) \\
-\texttt{Xt}, \texttt{LP}, \texttt{R}, \texttt{Zt} & \optone{} full & blocks & yes & output, anti & privatization: 64-byte aligned slice \\
-\midrule
-\texttt{ll} & all & rows / blocks & yes & flow & \texttt{reduction(+:ll)}; \texttt{MPI\_Allreduce} \\
-\texttt{acc} ($N_k$, $S$, $Q$) & all & rows / blocks & yes & flow & \texttt{reduction(+:acc[:len])}; \texttt{MPI\_Allreduce} \\
-\texttt{nk}, \texttt{s1}, \texttt{s2} & \optone{} full & rows of a block & yes & flow & \texttt{omp simd reduction} \\
-\texttt{bad} & \optone{} full & clusters $k$ & yes & output & \texttt{reduction(max:bad)} \\
-\midrule
-$r$ & \vbase{}, \opttwo{} & E-step $\to$ M-step & no & flow & between two loops: join of the \texttt{parallel for} \\
-cluster terms, $L_k$ & \optone{} & clusters $\to$ rows & no & flow & between two loops: barrier of the \texttt{omp for} \\
-\midrule
-$z$, \texttt{Zt} & full & components $a$ & yes & flow & \alert{not removable} (forward substitution) \\
-$L_k$ & \optone{} full & elements $(i,j)$ & yes & flow & \alert{not removable} (Cholesky) \\
-$\pi,\mu,\sigma^2$ / $\Sigma$ & all & EM iterations $t$ & yes & flow & \alert{not removable} (recurrence) \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
+{\footnotesize For every OpenMP loop: \textbf{detection} $\to$ \textbf{classification} $\to$ \textbf{removal} (Chandra et al.)}
 
-\medskip
-\raggedright
-Classification of Chandra et al.; full tables, with the source lines, in the backup slides and in the report (Tables~II--VII).
+\vspace{2pt}
+\begin{tikzpicture}[
+  ok/.style={draw=good,fill=good!12,rounded corners=3pt,line width=0.6pt,
+             text width=3.95cm,minimum height=1.35cm,align=center,font=\footnotesize,inner sep=4pt},
+  ko/.style={ok,draw=bad!70,fill=bad!6},
+  head/.style={font=\small\bfseries,anchor=west}]
+  % ---- dependences that are removed
+  \node[head,text=good] at (-6.95,1.1) {Removed};
+  \node[ok] at (-4.65,0) {\textbf{Privatization}\\[2pt] scratch buffers\\ one copy per thread};
+  \node[ok] at (0,0)     {\textbf{Reduction}\\[2pt] threads: \texttt{reduction(+)}\\ ranks: \texttt{MPI\_Allreduce}};
+  \node[ok] at (4.65,0)  {\textbf{End of loop}\\[2pt] $r$: E-step $\to$ M-step\\ implicit barrier};
+  % ---- recurrences that cannot be removed
+  \node[head,text=bad] at (-6.95,-1.2) {Not removable (recurrences)};
+  \node[ko] at (-4.65,-2.3) {\textbf{EM loop over $t$}\\[2pt] parallelism is \emph{inside}\\ one iteration};
+  \node[ko] at (0,-2.3)     {\textbf{Forward substitution}\\[2pt] $z_a$ needs $z_0,\dots,z_{a-1}$};
+  \node[ko] at (4.65,-2.3)  {\textbf{Cholesky}\\[2pt] element $(i,j)$ needs\\ the earlier ones};
+\end{tikzpicture}
+
+\vspace{2pt}
+{\scriptsize Substitution and Cholesky sit inside \emph{one} iteration of the parallel loop $\Rightarrow$ not loop-carried for it.}
+
+\takeaway{No unhandled dependence: a race would give large random differences, we see $<10^{-8}$.}
 \end{frame}
 
 % =====================================================================
 \section{Experimental setup}
 
 \begin{frame}{Hardware and measurement methodology}
-\begin{columns}[T]
-\begin{column}{0.47\textwidth}
-\footnotesize
-\textbf{HPC3 cluster} (PBS, \texttt{shortCPUQ}), only \texttt{cpu\_type=Xeon6252N}
-\begin{itemize}
-\item 4 $\times$ Xeon Gold 6252N (Cascade Lake), 96 cores/node, 4 NUMA nodes, AVX-512
-\item L1d 32 KB, L2 1 MB per core, L3 35.75 MB/socket
-\item Ethernet 10 Gb/s between nodes
-\item GCC 12.3 \texttt{-O3 -fopenmp} (no \texttt{-march}), Open MPI 4.1.5 + UCX over TCP
-\item Binding: \texttt{--map-by slot:PE=$T$ --bind-to core}, \texttt{OMP\_PROC\_BIND=close}
-\item Every job checks the CPU model of all its nodes before writing results.
-\end{itemize}
-\end{column}
-\begin{column}{0.51\textwidth}
-\footnotesize
-\begin{itemize}
-\item Metric: \textbf{time per iteration} $t_{\mathrm{it}}=(t_E+t_M+t_{\mathrm{comm}})/\text{iter}$ (max over ranks).
-\item 3 repetitions, median, min--max bars; 3 warm-up iterations discarded.
-\item \textbf{Exclusive nodes only}: \texttt{pack:excl} 1--8 cores, \texttt{scatter:excl} 16, 32 cores (2, 4 nodes).
-\item \textbf{Fastest split} with $\ge 2$ ranks per node at every core count (1 rank/node failed: Open MPI binding on several nodes).
-\item Same seed (42), $K$ = true classes, $\varepsilon$, $T_{\max}$, $R=1$ for every version.
-\item Every run appends one log entry; all plots regenerated from the logs.
-\end{itemize}
-\end{column}
-\end{columns}
+\centering
+% 2x2 grid: cluster, metric, repetitions, placement
+\begin{tikzpicture}[
+  card/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
+               text width=6.3cm,minimum height=2.0cm,align=center,font=\footnotesize,inner sep=5pt}]
+  \node[card] (c) at (-3.55,1.2)  {\textbf{HPC3 cluster} (PBS)\\[3pt]
+     4 $\times$ Xeon Gold 6252N, \textbf{96 cores/node}, AVX-512\\
+     Ethernet 10 Gb/s between nodes\\
+     GCC 12.3 \texttt{-O3}, Open MPI 4.1.5};
+  \node[card] (m) at (3.55,1.2)   {\textbf{Metric: time per iteration}\\[3pt]
+     $t_{\mathrm{it}}=\dfrac{t_E+t_M+t_{\mathrm{comm}}}{\text{iterations}}$\\[3pt]
+     max over ranks};
+  \node[card] (r) at (-3.55,-1.2) {\textbf{Repetitions}\\[3pt]
+     \textbf{3 runs} per configuration\\
+     median, min--max bars\\
+     3 warm-up iterations discarded};
+  \node[card] (x) at (3.55,-1.2)  {\textbf{Exclusive nodes only}\\[3pt]
+     \texttt{pack:excl}: 1--8 cores (1 node)\\
+     \texttt{scatter:excl}: 16, 32 cores (2, 4 nodes)};
+\end{tikzpicture}
+
+\takeaway{\textit{All versions: seed 42, $K$ = true classes, same $\varepsilon$, $T_{\max}$, $R=1$.}}
 \end{frame}
 
 \begin{frame}{Datasets}
