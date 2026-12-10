@@ -362,29 +362,30 @@ full: \textbf{serial} Cholesky}}
 \end{frame}
 
 \begin{frame}{Optimization 1 --- computation}
-\begin{columns}[T]
-\begin{column}{0.5\textwidth}
-\footnotesize
-\textbf{Both models}
-\begin{itemize}
-\item \textbf{Fusion} of E- and M-step: responsibilities of a row used immediately, never stored. $X$ read \textbf{once} per iteration instead of twice.
-\item \textbf{One parallel region} per iteration: cluster terms (and, full, the $K$ Cholesky) split among threads.
-\item \textbf{No false sharing}: thread-local buffer (stack) / 64-byte aligned slices.
-\item If converged, the sums of the last pass are discarded $\Rightarrow$ same iterations and $\mathcal{L}$.
-\end{itemize}
-\end{column}
-\begin{column}{0.5\textwidth}
-\footnotesize
-\textbf{Full model only: blocks of $B=64$ rows}
-\begin{itemize}
-\item Row by row: forward substitution is a chain of dependent subtractions (no SIMD), $L_k$ re-read for each row, sums of $\Sigma_k$ read/written per row.
-\item Block transposed in a per-thread buffer ($D\times B$): forward substitution on \textbf{8 rows together} (8 independent chains, one per SIMD lane), each value of $L_k$ serves 8 rows.
-\item Sums accumulated in registers over $B$ rows, \textbf{one write per block}.
-\item Inspired by Kwedlo, but $\Sigma_k$ itself is factorized and blocks are sized for L1/L2, not L3.
-\item $B=64$: compromise between reuse and L2 size, multiple of 8; no sweep over $B$ on the cluster.
-\end{itemize}
-\end{column}
-\end{columns}
+\centering
+\begin{tikzpicture}[
+  idea/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
+               text width=3.95cm,minimum height=1.55cm,align=center,font=\footnotesize,inner sep=4pt},
+  before/.style={idea,draw=bad!70,fill=bad!6,text width=5.3cm},
+  after/.style={idea,draw=good,fill=good!12,text width=5.3cm},
+  head/.style={font=\small\bfseries,text=accentdark,anchor=west},
+  flow/.style={-{Latex[length=2.2mm]},line width=1pt,gray!80!black}]
+  % ---- both models: three ideas
+  \node[head] at (-6.95,1.25) {Both models};
+  \node[idea] (f) at (-4.65,0) {\textbf{Fusion of E + M}\\[2pt] $r_{ik}$ used at once, never stored\\[2pt] $X$ read \textbf{once}, not twice};
+  \node[idea] (r) at (0,0)     {\textbf{One parallel region}\\[2pt] per iteration\\[2pt] clusters + Cholesky\\ split among threads};
+  \node[idea] (s) at (4.65,0)  {\textbf{No false sharing}\\[2pt] thread-local buffers\\[2pt] 64-byte aligned slices};
+  % ---- full model only: row by row vs blocks
+  \node[head] at (-6.95,-1.45) {Full model only: blocks of $B=64$ rows};
+  \node[before] (b) at (-3.35,-2.65) {\textbf{Row by row}\\[2pt] forward substitution = dependent chain\\ $\Rightarrow$ no SIMD, $L_k$ re-read for every row};
+  \node[after]  (a) at (3.35,-2.65)  {\textbf{Block, transposed ($D\times B$)}\\[2pt] \textbf{8 rows} per SIMD step, $L_k$ reused $\times 8$\\ sums in registers, \textbf{1 write per block}};
+  \draw[flow] (b) -- (a);
+\end{tikzpicture}
+
+\vspace{2pt}
+{\scriptsize Inspired by Kwedlo, but $\Sigma_k$ itself is factorized and blocks are sized for L1/L2.}
+
+\takeaway{Last sums discarded at convergence $\Rightarrow$ \textbf{same iterations and $\mathcal{L}$} as the baseline.}
 \end{frame}
 
 \begin{frame}{Optimization 2 --- communication}
