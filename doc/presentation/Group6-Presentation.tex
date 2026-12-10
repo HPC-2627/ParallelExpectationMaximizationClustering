@@ -729,15 +729,14 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
   \node[kpi] at (-5.15,-0.25) {{\large\textbf{$\approx$50$\times$}}\\[2pt] full with \optone{}\\ on 32 cores};
   \node[kpi] at (-1.95,-0.25) {{\large\textbf{$\ge$ 0.87}}\\[2pt] weak scaling\\ efficiency};
   \node[card,text width=6.0cm,minimum height=1.0cm] at (-3.55,-1.75) {optimizing the \textbf{computation} pays\\ optimizing the \textbf{communication} is marginal here};
-  % ---- right: future work
+  % ---- right: future work, grouped in three themes
   \node[head] at (0.75,2.45) {Future work};
-  \node[card,text width=5.9cm,minimum height=4.5cm,anchor=north,align=flush left] at (3.85,2.15) {%
-     \textbullet\ combine \optone{} and \opttwo{}\\[4pt]
-     \textbullet\ automatic choice of model, version\\ \phantom{\textbullet\ }and layout from the dataset\\[4pt]
-     \textbullet\ full model for large $D$\\ \phantom{\textbullet\ }(covariances split among ranks)\\[4pt]
-     \textbullet\ rows distributed by rank speed\\[4pt]
-     \textbullet\ blocked full model on GPUs\\[4pt]
-     \textbullet\ more nodes, larger real data};
+  \node[card,text width=5.9cm,minimum height=1.3cm] at (3.85,1.48) {\textbf{Better code}\\[2pt]
+     combine \optone{} and \opttwo{}\\ rows split by measured rank speed};
+  \node[card,text width=5.9cm,minimum height=1.3cm] at (3.85,-0.1) {\textbf{Smarter choices}\\[2pt]
+     pick model, version and layout\\ automatically from the dataset};
+  \node[card,text width=5.9cm,minimum height=1.3cm] at (3.85,-1.68) {\textbf{Larger problems}\\[2pt]
+     full model for large $D$, GPUs\\ more nodes, larger real data};
 \end{tikzpicture}
 \end{frame}
 
