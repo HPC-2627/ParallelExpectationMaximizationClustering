@@ -12,6 +12,8 @@ Usage (from the root of the repository):
     python3 src/plots-generate/plots-performance.py --placement scatter:excl --large synth_clean_p16
     python3 src/plots-generate/plots-performance.py --grid brainweb synth_rare_p04 synth_rare_p16
     python3 src/plots-generate/plots-performance.py --min-run 0     # also the short datasets
+    python3 src/plots-generate/plots-performance.py --slides        # presentation variant (no title,
+                                                                    # smaller) in results/plots/performance-slides/
 
 Where the data comes from
     One log file per PBS job: results/logs/<model>/<stage>/<VERSION>_<TAG>.log
@@ -342,6 +344,13 @@ MODEL_TXT = {"diagonal": "diagonal covariance", "full": "full covariance"}
 # includes them at width=0.82\textwidth (P5 at 0.52\textwidth), see doc/plots.md.
 FIG_W, HALF_W = 7.0, 4.4
 
+# Slide variant (--slides): the presentation shows two plots side by side, each about 7.5 cm wide,
+# under a slide title that already says what the figure is. So the figures drop their own title and
+# subtitle (title() does nothing) and are drawn smaller, which makes the text relatively larger
+# once the figure is scaled to the slide. The report figures are not touched: they go to another folder.
+SLIDES = False
+SLIDE_FIG_W, SLIDE_HALF_W = 6.2, 3.6
+
 
 def place_txt(p):
     """'8 cores (1 node): pack exclusive' for the subtitles of the one-node plots."""
@@ -368,7 +377,10 @@ def scale_txt(args, cores=None):
 def title(fig, text, sub=None):
     """Bold title in plain words (what the figure shows) and an optional second line in normal
     font (model, dataset, placement), ABOVE everything else of the figure (legend included):
-    from the top, title, subtitle, legend, panels."""
+    from the top, title, subtitle, legend, panels.
+    Slide variant (SLIDES): no title and no subtitle, the slide title replaces them."""
+    if SLIDES:
+        return
     # lines wrapped to the width of the figure (about 12 bold 10 pt and 15 normal 8 pt
     # characters per inch): a long title must not make the figure wider than the page
     text = textwrap.fill(text, int(fig.get_figwidth() * 12))
@@ -1015,7 +1027,16 @@ def main():
     ap.add_argument("--peak-gflops-compiled", type=float, default=73.6,
                     help="P10: peak GFLOP/s of the binaries as compiled (SSE2) [73.6]; 0 = not drawn")
     ap.add_argument("--fmt", nargs="+", default=["pdf"], help="output formats (pdf, png, ...)")
+    # Slide variant: same data and plots, no title/subtitle, smaller figures; written to
+    # results/plots/performance-slides/ unless --out is given, so the report figures stay as they are
+    ap.add_argument("--slides", action="store_true",
+                    help="figures for the presentation (no title, smaller) in results/plots/performance-slides/")
     args = ap.parse_args()
+    if args.slides:
+        global SLIDES, FIG_W, HALF_W
+        SLIDES, FIG_W, HALF_W = True, SLIDE_FIG_W, SLIDE_HALF_W
+        if args.out == ROOT / "results/plots/performance":
+            args.out = ROOT / "results/plots/performance-slides"
 
     # ---- data: logs -> one row per run -> one row per layout (median over the repetitions) ->
     # one row per core count (best ranks x threads split) ----
