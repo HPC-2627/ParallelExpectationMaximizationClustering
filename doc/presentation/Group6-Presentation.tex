@@ -209,51 +209,48 @@ Gabriele Fronzoni\\
 \end{frame}
 
 \begin{frame}{The model and the EM algorithm}
-\begin{columns}[T]
-\begin{column}{0.52\textwidth}
 \footnotesize
+% tighter spacing around display math so everything fits
+\setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
+\setlength{\abovedisplayshortskip}{2pt}\setlength{\belowdisplayshortskip}{2pt}
+{\centering
 Mixture density and log-likelihood:
 \[
 p(x)=\sum_{k=1}^{K}\pi_k\,\mathcal{N}(x\mid\mu_k,\Sigma_k),\qquad
 \mathcal{L}=\sum_{i=1}^{N}\log p(x_i)
 \]
+% E-step and M-step: two separate light orange boxes with an orange border
+\setlength{\fboxrule}{0.6pt}\setlength{\fboxsep}{3pt}
+\fcolorbox{accent}{accent!12}{%
+\begin{minipage}{0.8\textwidth}
+\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{0pt}
+\centering
 \textbf{E-step} --- responsibility of cluster $k$ for point $i$:
 \[
 r_{ik}=\frac{\pi_k\,\mathcal{N}(x_i\mid\mu_k,\Sigma_k)}{\sum_j\pi_j\,\mathcal{N}(x_i\mid\mu_j,\Sigma_j)}
 \]
+\end{minipage}}\\[3pt]
+\fcolorbox{accent}{accent!12}{%
+\begin{minipage}{0.8\textwidth}
+\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{0pt}
+\centering
 \textbf{M-step} --- with $N_k=\sum_i r_{ik}$:
 \[
-\pi_k=\tfrac{N_k}{N},\quad \mu_k=\tfrac{1}{N_k}\textstyle\sum_i r_{ik}x_i,\]\[
+\pi_k=\tfrac{N_k}{N},\qquad \mu_k=\tfrac{1}{N_k}\textstyle\sum_i r_{ik}x_i,\qquad
 \Sigma_k=\tfrac{1}{N_k}\textstyle\sum_i r_{ik}x_ix_i^\top-\mu_k\mu_k^\top
 \]
+\end{minipage}}
+
 Stop when $|\mathcal{L}-\mathcal{L}_{\mathrm{prev}}|\le\varepsilon|\mathcal{L}|$ ($\varepsilon=10^{-6}$, $T_{\max}=200$).
-\end{column}
-\begin{column}{0.46\textwidth}
-\footnotesize
+\par}
+\vfill
 \textbf{Key observation for parallelism}
 \begin{itemize}
+\setlength{\itemsep}{1pt}
 \item E-step: \emph{independent for every row}.
 \item M-step: only \emph{global sums} over the rows ($N_k$, $\sum r x$, $\sum r x x^\top$).
 \item Parameters are small: $O(KD)$ or $O(KD^2)$, independent of $N$.
 \end{itemize}
-\textbf{Numerical safeguards}
-\begin{itemize}
-\item log-sum-exp (no underflow for large $D$);
-\item $\sigma^2\ge\delta=10^{-6}$ / $+\delta$ on the diagonal of $\Sigma_k$;
-\item empty cluster: $\pi_k=10^{-12}$, parameters kept.
-\end{itemize}
-\end{column}
-\end{columns}
-\end{frame}
-
-\begin{frame}{EM at work}
-\centering
-\includegraphics[width=0.88\textwidth]{../img/em-steps.pdf}
-
-\small Diagonal model on \texttt{synth\_clean} ($D=10$, $K=4$), first 300 rows, seed 12, 2D projection. Colours = responsibilities $r_{ik}$, crosses = means with their path, ellipses = $2\sigma$ contours.
-
-\medskip
-An interactive step-by-step web page (\texttt{doc/exec-visual.md}) runs the same EM as \vseq{} and checks $\mathcal{L}$ of every iteration against the binary.
 \end{frame}
 
 \begin{frame}{Diagonal vs full model}
