@@ -482,9 +482,10 @@ full: \textbf{serial} Cholesky}}
      \textbf{3 runs} per configuration\\
      median, min--max bars\\
      3 warm-up iterations discarded};
-  \node[card] (x) at (3.55,-1.2)  {\textbf{Exclusive nodes only}\\[3pt]
+  \node[card] (x) at (3.55,-1.2)  {\textbf{Placement of every plot}\\[3pt]
      \texttt{pack:excl}: 1--8 cores (1 node)\\
-     \texttt{scatter:excl}: 16, 32 cores (2, 4 nodes)};
+     \texttt{scatter:excl}: 16, 32 cores (2, 4 nodes)\\[2pt]
+     {\scriptsize exclusive nodes; all four placements compared later}};
 \end{tikzpicture}
 
 \takeaway{\textit{All versions: seed 42, $K$ = true classes, same $\varepsilon$, $T_{\max}$, $R=1$.}}
@@ -561,6 +562,13 @@ full: \textbf{serial} Cholesky}}
 % =====================================================================
 \section{Results}
 
+% ---- Context: cost of one iteration
+\begin{frame}{Cost as $K$ and $D$ grow}
+\pairplot{P1-sweep-diagonal}{P1-sweep-full}
+{\infobox{$K\times2$ $\Rightarrow$ time $\times$1.9--2.0}{$D\times10$ $\Rightarrow$ only $\times3$ (exp, log do not depend on $D$)}}
+{\infobox{$K\times2$ $\Rightarrow$ time $\times$1.9--2.0}{$D$: 5 $\to$ 50 $\Rightarrow$ $\times19$, towards $D^2$}}
+\end{frame}
+
 % ---- Does it scale?
 \begin{frame}{Strong scaling}
 \pairplot{P4-strong-diagonal}{P4-strong-full}
@@ -584,6 +592,12 @@ full: \textbf{serial} Cholesky}}
 \pairplot{P5-weak-diagonal}{P5-weak-full}
 {\infobox[good]{2 nodes: efficiency 0.87--0.88}{the second node costs almost nothing}}
 {\infobox[good]{2 nodes: efficiency 0.90--0.92}{as on 8 cores}}
+\end{frame}
+
+\begin{frame}{Speedup and number of rows}
+\pairplot{P12-size-diagonal}{P12-size-full}
+{\infobox{$\ge10^6$ rows: 25--29$\times$ on 32 cores}{$<300$ rows: one node is better}}
+{\infobox{$\ge10^6$ rows: 24--26.5$\times$ on 32 cores}{\optone{}: up to 62$\times$}}
 \end{frame}
 
 % ---- Why the optimizations behave as they do
@@ -1361,18 +1375,6 @@ $>$ 1 s & 1.7\% (1.0\% one exclusive node, 2.4\% reserved multi-node) \\
 \item Stop at 4 nodes. Binaries compiled without \texttt{-march} (SSE2): AVX-512 left on the table.
 \item Roofline FLOP/bytes are an analytic lower bound.
 \end{itemize}
-\end{frame}
-
-\begin{frame}{Backup: Cost as $K$ and $D$ grow}
-\pairplot{P1-sweep-diagonal}{P1-sweep-full}
-{\infobox{$K\times2$ $\Rightarrow$ time $\times$1.9--2.0}{$D\times10$ $\Rightarrow$ only $\times3$ (exp, log do not depend on $D$)}}
-{\infobox{$K\times2$ $\Rightarrow$ time $\times$1.9--2.0}{$D$: 5 $\to$ 50 $\Rightarrow$ $\times19$, towards $D^2$}}
-\end{frame}
-
-\begin{frame}{Backup: Speedup and number of rows}
-\pairplot{P12-size-diagonal}{P12-size-full}
-{\infobox{$\ge10^6$ rows: 25--29$\times$ on 32 cores}{$<300$ rows: one node is better}}
-{\infobox{$\ge10^6$ rows: 24--26.5$\times$ on 32 cores}{\optone{}: up to 62$\times$}}
 \end{frame}
 
 \begin{frame}{Backup: centroids}
