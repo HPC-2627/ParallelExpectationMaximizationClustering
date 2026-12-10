@@ -389,19 +389,37 @@ full: \textbf{serial} Cholesky}}
 \end{frame}
 
 \begin{frame}{Optimization 2 --- communication}
-\footnotesize
-\begin{itemize}
-\item \textbf{One collective per iteration}: local $\ell$ written in an extra slot, $[N_k\,|\,S\,|\,Q\,|\,\ell]$, one \texttt{MPI\_Allreduce}.
-\item M-step loop moved \emph{before} the convergence test; on the converged iteration the sums are discarded (one extra M-step loop per run). Computation identical to \vbase{} line by line.
-\item \textbf{Full model}: only the lower triangle of every $Q_k$ is sent: $K D(D+1)/2$ instead of $KD^2$ (e.g.\ $K=6$, $D=50$: 120 KB $\to$ 61 KB). Pack/unpack cost $O(KD^2)$, counted in $t_{\mathrm{comm}}$.
-\end{itemize}
-\textbf{Why it should help --- cost model of Thakur et al.}
-\begin{itemize}
-\item Short message: $\lg P\,(\alpha+n\beta+n\gamma)$. The removed call carries 1 double $\Rightarrow$ about one latency $\lg P\,\alpha$ saved per iteration.
-\item Large message (full model): the transfer time grows with the size $\Rightarrow$ halving the message roughly halves this part.
-\item One synchronization point instead of two: the ranks wait for the slowest once per iteration.
-\item Model derived for MPICH, here Open MPI 4.1.5: it gives the trend, not the exact times.
-\end{itemize}
+\centering
+\begin{tikzpicture}[
+  cpbox/.style={draw=accent,fill=accent!8,rounded corners=2pt,minimum width=1.75cm,minimum height=0.62cm,font=\scriptsize,inner sep=2pt},
+  mpibox/.style={cpbox,draw=good,fill=good!12},
+  lab/.style={font=\scriptsize\bfseries,anchor=east},
+  idea/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,
+               text width=3.95cm,minimum height=1.45cm,align=center,font=\footnotesize,inner sep=4pt},
+  head/.style={font=\small\bfseries,text=accentdark,anchor=west},
+  flow/.style={-{Latex[length=1.8mm]},line width=0.8pt,gray!80!black}]
+  % ---- one iteration: baseline vs opt2 (orange = compute, green = MPI)
+  \node[head] at (-6.95,1.35) {One collective per iteration};
+  \node[lab] at (-5.75,0.55) {baseline};
+  \node[cpbox] (e1) at (-4.75,0.55) {E-step};
+  \node[mpibox] (a1) at (-2.8,0.55) {Allreduce $\mathcal{L}$};
+  \node[cpbox] (m1) at (-0.85,0.55) {M-step};
+  \node[mpibox] (b1) at (1.1,0.55) {Allreduce sums};
+  \foreach \x/\y in {e1/a1,a1/m1,m1/b1} \draw[flow] (\x) -- (\y);
+  \node[lab] at (-5.75,-0.4) {\textcolor{good}{opt2}};
+  \node[cpbox] (e2) at (-4.75,-0.4) {E-step};
+  \node[cpbox] (m2) at (-2.8,-0.4) {M-step};
+  \node[mpibox,minimum width=3.7cm] (b2) at (0.13,-0.4) {Allreduce $[N_k\,|\,S\,|\,Q\,|\,\ell]$};
+  \foreach \x/\y in {e2/m2,m2/b2} \draw[flow] (\x) -- (\y);
+  % ---- full model: lower triangle only
+  \node[idea,draw=good,fill=good!12,text width=3.9cm] at (4.85,0.1) {\textbf{Full model}\\[2pt] send only the \textbf{lower triangle} of $Q_k$\\[2pt] $KD^2\;\to\;KD(D+1)/2$\\ ($K{=}6$, $D{=}50$: 120 KB $\to$ 61 KB)};
+  % ---- why it should help (Thakur et al. cost model)
+  \node[head] at (-6.95,-1.6) {Why it should help (cost model of Thakur et al.)};
+  \node[idea] at (-4.65,-2.75) {\textbf{Short message}\\[2pt] removed call = 1 double\\ $\Rightarrow$ save $\approx\lg P\,\alpha$ per iteration};
+  \node[idea] at (0,-2.75)     {\textbf{Large message} (full)\\[2pt] half the bytes\\ $\Rightarrow$ $\approx$ half the transfer time};
+  \node[idea] at (4.65,-2.75)  {\textbf{One sync point}\\[2pt] instead of two: ranks wait\\ for the slowest once};
+\end{tikzpicture}
+
 \takeaway{Expected gain only where communication matters: several nodes, short iterations.}
 \end{frame}
 
