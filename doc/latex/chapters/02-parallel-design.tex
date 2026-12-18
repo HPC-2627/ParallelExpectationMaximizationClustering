@@ -27,7 +27,7 @@ For example, with $P=2$ ranks, $N=10$ rows and $K=2$, rank 0 holds rows 0--4 and
 \item The measured $t_{\mathrm{comm}}$ is the time spent inside the \texttt{Allreduce} calls of the iterations; the one of the initialization is counted in the initialization time. The log reports the maximum over the ranks. The time includes the waiting for the slowest rank, so it also contains the load imbalance. The \texttt{Allreduce} calls of the warm-up, which also open the MPI connections, are not counted (Section~\ref{sec:method}).
 \end{itemize}
 
-\subsection{\texorpdfstring{\vbase}{baseline-MPI-OpenMP} Algorithms}
+\subsection{\texorpdfstring{\vbase}{baseline-MPI-OpenMP} Algorithms}\label{sec:base-alg}
 Algorithms~\ref{alg:base-diag} and~\ref{alg:base-full} describe the program executed by each of the $P$ ranks; $p$ denotes the current rank. Compared with \vseq{}, two things change. Every rank processes only its own block of rows $X_p$, and inside the rank the rows are split among the threads. The operations on each row, instead, are the same as in \vseq{}. Every iteration consists of four steps, always in the same order:
 \begin{enumerate}
 \item the OpenMP loop of the E-step over the local rows;
@@ -273,7 +273,7 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
 \label{alg:opt1-full}
 \end{algorithm}
 
-\subsection{Optimization 2, Full Model: Communication}
+\subsection{Optimization 2, Full Model: Communication}\label{sec:opt2-full}
 Optimization~2 of the full model implements the same ideas of Optimization~2 of the diagonal model (Section~\ref{sec:opt2-diag}) and changes only the communication and it reduces the size of the message. The M-step updates every covariance $\Sigma_k$ from the sum $Q_k=\sum_i r_{ik}x_ix_i^\top$, one $D\times D$ matrix per cluster. Of every $Q_k$, Optimization~2 sends only the lower triangle, that is, about half of the values.
 \begin{itemize}
 \item \emph{One collective call per iteration.} As in the diagonal model, $\ell$ travels at the end of the buffer of the sums, and a single \texttt{MPI\_Allreduce} replaces the two of \vbase{}.

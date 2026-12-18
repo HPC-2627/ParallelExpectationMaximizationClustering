@@ -47,7 +47,7 @@ In the code the M-step accumulates in a single pass the sums $N_k$, $\sum_i r_{i
 \item Cost. For each point and cluster the diagonal model needs about $7D$ FLOPs, the full model about $2D^2$, for the triangular system and for the product $x_ix_i^\top$. The exact count is in the paragraph \emph{Cost of one iteration} (Section~\ref{sec:versions}).
 \end{itemize}
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Differences between the two models.}\label{tab:models}
 \footnotesize
@@ -60,7 +60,7 @@ Parameters per cluster & $\mu_k,\ \sigma_k^2$ ($2D$) & $\mu_k,\ \Sigma_k$ ($D+D(
 Log-density & $-\tfrac12\sum_d\big[\ln(2\pi\sigma_{kd}^2)+(x_d-\mu_{kd})^2/\sigma_{kd}^2\big]$ & $-\tfrac12\big[D\ln 2\pi+\ln\det\Sigma_k+\|L_k^{-1}(x-\mu_k)\|^2\big]$ \\
 Covariance update & $\sigma^2_{kd}=\tfrac1{N_k}\sum_i r_{ik}x_{id}^2-\mu_{kd}^2$ & $\Sigma_k=\tfrac1{N_k}\sum_i r_{ik}x_ix_i^\top-\mu_k\mu_k^\top$ \\
 Safeguard & $\sigma^2_{kd}\ge\delta$ & $\delta$ on the diagonal of $\Sigma_k$ \\
-FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ \\
+Cost per iteration (FLOPs, leading term) & $7NKD$ & $2NKD^2$ \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -88,7 +88,7 @@ The EM algorithm is the same for both covariance models, with the same safeguard
 \item \vbase{}: the straightforward hybrid parallelization, without optimizations. It is the reference against which the optimizations are measured.
 \item \emph{Optimization 1} and \emph{Optimization 2}: two optimizations of the same model, each changing one aspect only. Both start from \vbase{} and are measured against \vbase{}, in both models. Optimization~1 concerns the computation. Optimization~2 concerns the communication between the MPI processes. The objective of Optimization 1 differs. The diagonal model has a low arithmetic intensity. The full model, instead, is compute-bound for large $D$. For this reason, in the full model, Optimization~1 also processes the rows in blocks (Section~\ref{sec:design}).
 \end{itemize}
-The two models are compared only within themselves.
+The two models are compared only within themselves. The rest of this section first describes how the full model evaluates the density with the Cholesky factorization, then counts the cost of one iteration in both models, and finally presents the sequential baseline, which all the parallel versions start from.
 
 \paragraph{Full model: Cholesky factorization} The full density needs $(x-\mu_k)^\top\Sigma_k^{-1}(x-\mu_k)$ and $\ln\det\Sigma_k$. The code never inverts $\Sigma_k$. Once per cluster and iteration it computes the Cholesky factorization $\Sigma_k=L_kL_k^\top$, with $L_k$ lower triangular and cost $D^3/3$ FLOPs. Then, for each point, the Mahalanobis distance is $\|z\|^2$. The vector $z$ is obtained by solving $L_kz=x_i-\mu_k$ by forward substitution, with about $D^2$ FLOPs (row $a$ needs $a$ products and $a$ subtractions). The term $\ln\det\Sigma_k=2\sum_d\ln L_{k,dd}$ comes from the diagonal of $L_k$. Kwedlo~\cite{kwedlo} also uses the Cholesky factorization, but he forms the explicit inverse $\Sigma_k^{-1}$ and factorizes it. The M-step accumulates the lower triangle of $\sum_i r_{ik}x_ix_i^\top$, instead of $\sum_i r_{ik}x_i^2$. As safeguard, $\delta$ is added to the diagonal of every $\Sigma_k$, as \texttt{reg\_covar} in scikit-learn~\cite{sklearn}. If a pivot is still not positive, the added value is multiplied by 10 until the factorization succeeds. If it exceeds $10^6$, the program stops.
 
@@ -100,7 +100,7 @@ The two models are compared only within themselves.
 \end{itemize}
 The update of the parameters from the global sums ($4KD$ FLOPs in the diagonal model, $K(D+\tfrac32D(D+1))$ in the full one) does not depend on $N$ and is negligible.
 
-\paragraph{Sequential Baseline} Algorithms~\ref{alg:seq-diag} and~\ref{alg:seq-full} represent a sequential baseline for the two models. They are the correctness reference: the parallel versions execute the same operations on blocks of rows. They must therefore reach the same iterations and the same final $\mathcal{L}$. Every iteration reads the data twice. The E-step writes the $N\times K$ matrix of the responsibilities, and the M-step reads it again together with $X$. Algorithm~\ref{alg:seq-full} differs from Algorithm~\ref{alg:seq-diag} only in the points listed in Section~\ref{sec:em} (Table~\ref{tab:models}).
+\paragraph{Sequential Baseline} Algorithms~\ref{alg:seq-diag} and~\ref{alg:seq-full} represent a sequential baseline for the two models. They are the correctness reference: the parallel versions execute the same operations on blocks of rows. They must therefore reach the same iterations and the same final $\mathcal{L}$. Every iteration reads the data twice. The E-step writes the $N\times K$ matrix of the responsibilities, and the M-step reads it again together with $X$. Algorithm~\ref{alg:seq-full} differs from Algorithm~\ref{alg:seq-diag} only in the points listed in Section~\ref{sec:em} (Table~\ref{tab:models}). The parallel versions are described in Section~\ref{sec:design}: \vbase{} in Section~\ref{sec:base-alg}, Optimization~1 and Optimization~2 in Sections~\ref{sec:opt1-diag} and~\ref{sec:opt2-diag} for the diagonal model, and in Sections~\ref{sec:opt1-full} and~\ref{sec:opt2-full} for the full model.
 
 \begin{algorithm}[H]
 \footnotesize
