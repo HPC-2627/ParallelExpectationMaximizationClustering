@@ -122,7 +122,7 @@ Since real datasets are too small to show the scaling. For this reason we genera
 \item \texttt{synth\_clean} ($K=4$, $D=10$): it satisfies the model. It is the reference for correctness.
 \item \texttt{synth\_overlap} ($K=5$, $D=20$): overlapping clusters, correlated and skewed variables. The diagonal model does not fit these data. The full model, instead, captures the correlations.
 \item \texttt{synth\_rare} ($K=6$, $D=50$): a rare cluster (1\,\%) and 2\,\% of outliers. It tests the numerical stability.
-\item The generation is deterministic (seed 42).
+\item The generation is deterministic (seed 42). With the same seed and the same parameters the generator always produces identical files, so every experiment can be repeated on exactly the same data.
 \end{itemize}
 
 \begin{table}[H]
@@ -154,6 +154,7 @@ What it tests & correctness & \begin{tabular}[t]{@{}l@{}}slow convergence, choic
 \begin{itemize}
 \item The first 20 variables mimic clinical measurements, with typical mean, standard deviation and physiological limits.
 \item The others (up to 50) are generic biomarkers. Their values are real numbers with a normal distribution of mean 0 and standard deviation 1, $\mathcal{N}(0,1)$, without limits.
+\item \emph{Skew} (last column): a variable with a long right tail, like glucose and creatinine in real data. In \texttt{synth\_overlap} it is generated as log-normal, so its values are positive and asymmetric; the others stay Gaussian.
 \end{itemize}
 
 \begin{table}[H]
@@ -222,7 +223,7 @@ What it tests & correctness & \begin{tabular}[t]{@{}l@{}}slow convergence, choic
 \end{tabular}
 \end{table}
 
-
+\newpage
 \paragraph{Strong scaling} (Table~\ref{tab:strong}).
 \begin{itemize}
 \item \emph{Idea.} In the strong scaling the file stays the same and only the cores grow. Every core therefore has fewer rows.
@@ -379,6 +380,7 @@ This section measures only the correctness of the clustering, not the performanc
 \caption{Cluster centroids, full model: standardized mean of every variable in every cluster.}\label{fig:c4-full}
 \end{figure}
 
+\newpage
 \noindent\emph{Cluster sizes} (Figure~\ref{fig:c5}).
 \begin{itemize}
 \item \emph{How to read the figure.} For every true class, three bars: share of the points of the class (gray), of the diagonal cluster (blue) and of the full cluster (orange). Every cluster is placed above the class it is paired with, as in Figure~\ref{fig:c3}.
@@ -392,6 +394,7 @@ This section measures only the correctness of the clustering, not the performanc
 \caption{Cluster sizes: share of the points in every true class and in the clusters found by the two models.}\label{fig:c5}
 \end{figure}
 
+\newpage
 \paragraph{Diagonal or full} (Figure~\ref{fig:c6}).
 \begin{itemize}
 \item \emph{Goal.} To understand on which datasets the full model pays off. The full model also describes the correlations between the variables, but it costs more: $O(KD^2)$ operations per point, against $O(KD)$ of the diagonal one (Table~\ref{tab:models}).
