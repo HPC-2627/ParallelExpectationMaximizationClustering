@@ -13,7 +13,13 @@ Inside a rank, the loops over the local rows of the E-step and of the M-step are
 
 \subsection{Communication}\label{sec:comm}
 \begin{itemize}
-\item \vbase{} performs exactly two \texttt{MPI\_Allreduce(SUM)} per iteration. The first reduces a single double, $\mathcal{L}$, after the E-step. The second reduces the M-step sums, packed in one contiguous buffer. In this way the several arrays cost a single collective, instead of one each (the same packing as in~\cite{byu}).
+\item \vbase{} performs exactly two \texttt{MPI\_Allreduce(SUM)} per iteration. The first reduces a single double, $\mathcal{L}$, after the E-step: every rank sends its local log-likelihood $\ell$, the sum of $\ln p(x_i)$ over its own rows. The second reduces the M-step sums, packed in one contiguous buffer $[N_k\,|\,S\,|\,Q]$:
+\begin{itemize}
+\item $N_k=\sum_i r_{ik}$, the effective number of points of cluster $k$ ($K$ values);
+\item $S$, the weighted sums $\sum_i r_{ik}x_{id}$, from which the means are computed ($KD$ values);
+\item $Q$, the weighted sums of the products, from which the covariances are computed: $\sum_i r_{ik}x_{id}^2$ in the diagonal model ($KD$ values), $\sum_i r_{ik}x_{ia}x_{ib}$ in the full model ($KD^2$ values, of which only the lower triangle is filled).
+\end{itemize}
+All the sums run over the local rows of the rank. In this way the several arrays cost a single collective, instead of one each (the same packing as in~\cite{byu}).
 \item Size of the second message. In the diagonal model it is $K+2KD$ doubles: from a few hundred bytes to a few KB on most datasets, but about 1.6~MB on \texttt{gene\_rnaseq} ($K=5$, $D=20\,264$). In the full model it is $K+KD+KD^2$ doubles: the whole $D\times D$ matrix i sent although only its lower triangle is filled, so about half od the values are zeroed.
 \item \emph{Cost model.} Following~\cite{thakur}, an \texttt{MPI\_Allreduce} of $m$ bytes on $P$ ranks costs about $\alpha\lceil\log_2 P\rceil+\beta m\lceil\log_2 P\rceil$ with recursive doubling, used for short messages, and about $2\alpha\log_2 P+2\beta m\frac{P-1}{P}$ with Rabenseifner's algorithm, used for long ones. Here $\alpha$ is the latency and $\beta$ the time per byte. The first \texttt{Allreduce} (8 bytes) and the second one in the diagonal model on most datasets (a few KB) are therefore dominated by the latency $\alpha$. The second message of \texttt{gene\_rnaseq} (1.6~MB) and of the full model (about 120~KB) is instead dominated by the bandwidth term. Neither cost depends on $N$: with weak scaling the communication grows only with $\log P$.
 \item \texttt{MPI\_Allreduce} is used, not \texttt{MPI\_Reduce}. With a \texttt{Reduce} only rank 0 would receive the sums, and it would then have to send them to the others. With an \texttt{Allreduce}, instead, every rank receives the same global values: the same $\mathcal{L}$ and the same sums. Every rank therefore runs the convergence test by itself and gets the same result as the others. In this way all the ranks leave the loop at the same iteration, with no extra messages.
@@ -27,6 +33,7 @@ For example, with $P=2$ ranks, $N=10$ rows and $K=2$, rank 0 holds rows 0--4 and
 \item The measured $t_{\mathrm{comm}}$ is the time spent inside the \texttt{Allreduce} calls of the iterations; the one of the initialization is counted in the initialization time. The log reports the maximum over the ranks. The time includes the waiting for the slowest rank, so it also contains the load imbalance. The \texttt{Allreduce} calls of the warm-up, which also open the MPI connections, are not counted (Section~\ref{sec:method}).
 \end{itemize}
 
+\clearpage % Chapter II: every subsection and its algorithm on a new page
 \subsection{\texorpdfstring{\vbase}{baseline-MPI-OpenMP} Algorithms}\label{sec:base-alg}
 Algorithms~\ref{alg:base-diag} and~\ref{alg:base-full} describe the program executed by each of the $P$ ranks; $p$ denotes the current rank. Compared with \vseq{}, two things change. Every rank processes only its own block of rows $X_p$, and inside the rank the rows are split among the threads. The operations on each row, instead, are the same as in \vseq{}. Every iteration consists of four steps, always in the same order:
 \begin{enumerate}
@@ -115,6 +122,7 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
 \label{alg:base-full}
 \end{algorithm}
 
+\clearpage % Chapter II: every subsection and its algorithm on a new page
 \subsection{Optimization 1, Diagonal Model: Computation}\label{sec:opt1-diag}
 Optimization~1 keeps the communication of \vbase{}. Changes are related to how the work is organized inside a rank:
 \begin{itemize}
@@ -163,10 +171,11 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
 \label{alg:opt1-diag}
 \end{algorithm}
 
+\clearpage % Chapter II: every subsection and its algorithm on a new page
 \subsection{Optimization 2, Diagonal Model: Communication}\label{sec:opt2-diag}
 Optimization~2 starts again from \vbase{} and changes only the communication. Computation part is the same of Algorithm~\ref{alg:base-diag}, so comparison measures only the communication improvement.
 \begin{itemize}
-\item \emph{One collective call per iteration.} \vbase{} reduces $\mathcal{L}$ after the E-step and the sums after the M-step: two \texttt{MPI\_Allreduce} per iteration. Optimization~2 writes the local log-likelihood $\ell$ in one extra slot at the end of the buffer of the sums, $[N_k\,|\,S\,|\,Q\,|\,\ell]$. The whole buffer ($K+2KD+1$ doubles) is then reduced with a single \texttt{MPI\_Allreduce}.
+\item \emph{One collective call per iteration.} \vbase{} reduces $\mathcal{L}$ after the E-step and the sums after the M-step: two \texttt{MPI\_Allreduce} per iteration. Optimization~2 writes the local log-likelihood $\ell$ in one extra slot at the end of the buffer of the sums, $[N_k\,|\,S\,|\,Q\,|\,\ell]$, with the symbols of Section~\ref{sec:comm}. The whole buffer ($K+2KD+1$ doubles) is then reduced with a single \texttt{MPI\_Allreduce}.
 \item \emph{Why it helps.} In the model of Thakur et al.~\cite{thakur}, an \texttt{Allreduce} of a short message of $n$ bytes costs about $\lg P\,(\alpha+n\beta+n\gamma)$. Here $\alpha$ is the latency, $\beta$ the transfer time per byte and $\gamma$ the reduction time per byte. The call that disappears carries a single double, so its cost is almost only latency, about $\lg P\,\alpha$. On most datasets the sums are small too, so one call instead of two roughly halves the cost of the communication. On \texttt{gene\_rnaseq} (about 1.6~MB) the bandwidth dominates, and the saving is small. Every collective is also a synchronization point, where the ranks wait for the slowest one: with one call they wait once per iteration instead of twice. The model was derived for MPICH, while Open MPI~4.1.5 is used here, so it gives the trend, not the exact times.
 \item \emph{Where it matters.} The saving is about one latency per iteration. It is visible when an iteration is short: several nodes, where the messages travel over TCP, and little work per rank. On one node the ranks communicate through shared memory, and with long iterations the computation dominates.
 \item \emph{Convergence.} The global $\mathcal{L}$ is computed from the same parameters as in \vbase{}, so the test stops at the same iteration. To send $\ell$ together with the sums, the M-step sums are computed before the test. When the run has converged they are discarded. The cost is one extra M-step loop per run, with the same iterations and the same final $\mathcal{L}$ as \vbase{}.
@@ -209,6 +218,7 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag}\;
 \label{alg:opt2-diag}
 \end{algorithm}
 
+\clearpage % Chapter II: every subsection and its algorithm on a new page
 \subsection{Optimization 1, Full Model: Computation}\label{sec:opt1-full}
 {\sloppy Optimization~1 on the full model keeps the communication of \vbase{}, that is, two \texttt{Allreduce} per iteration. What changes is how the work is organized inside a rank. The first three points repeat the diagonal model. The fourth exists only in the full model, which costs $O(KD^2)$ per row and is therefore compute-bound.\par}
 \begin{itemize}
@@ -273,6 +283,7 @@ read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarr
 \label{alg:opt1-full}
 \end{algorithm}
 
+\clearpage % Chapter II: every subsection and its algorithm on a new page
 \subsection{Optimization 2, Full Model: Communication}\label{sec:opt2-full}
 Optimization~2 of the full model implements the same ideas of Optimization~2 of the diagonal model (Section~\ref{sec:opt2-diag}) and changes only the communication and it reduces the size of the message. The M-step updates every covariance $\Sigma_k$ from the sum $Q_k=\sum_i r_{ik}x_ix_i^\top$, one $D\times D$ matrix per cluster. Of every $Q_k$, Optimization~2 sends only the lower triangle, that is, about half of the values.
 \begin{itemize}
@@ -312,6 +323,7 @@ $M\leftarrow K+KD+KD(D+1)/2+1$ \tcp*{size of the communication buffer cbuf}
 \end{algorithm}
 
 
+\clearpage % Chapter II: every subsection and its algorithm on a new page
 \subsection{Data Dependence Analysis}\label{sec:deps}
 A parallel version is correct only if it respects the data dependences of the sequential code. For every OpenMP loop of the six MPI+OpenMP programs (\vbase{}, Optimization~1 and Optimization~2, in the diagonal and in the full model) the methodology of Chandra et al.~\cite{chandra} was applied in three steps: detection, classification and removal.
 
