@@ -83,7 +83,7 @@ In Optimization~2 of the full model, $t_{\mathrm{comm}}$ also includes the two c
 \item Small, medium and large inputs: from 270 points to almost $12\cdot10^6$ voxels, from $D=1$ to $D=20\,264$.
 \item The preprocessing is the same for all: only numeric columns (identifiers removed), constant columns dropped and z-score standardization. This is why the initialization uses $\sigma^2_{kd}=1$.
 \item Missing values are not imputed: a dataset with incomplete rows would be discarded.
-\item \texttt{parkinson} has continuous targets: it has no labels, and we use $K=2$, chosen arbitrarily.
+\item \texttt{parkinson} has continuous targets: it has no labels, and $K=2$ is used, chosen arbitrarily.
 \item \texttt{gene\_rnaseq} runs only with the diagonal model. With the full model there are two problems:
 \begin{itemize}
 \item \emph{too much RAM:} the dataset has $D=20\,264$ variables, so a single matrix $\Sigma_k$ takes about 3.3~GB. With 5 clusters, and with the other copies that the code keeps in memory ($L_k$, the sums, one copy per thread), it would need from 180 to 520~GB of RAM per node. The smallest nodes have 256;
@@ -117,7 +117,7 @@ In Optimization~2 of the full model, $t_{\mathrm{comm}}$ also includes the two c
 \end{table}
 
 \paragraph{Synthetic profiles} (Table~\ref{tab:synth-profiles}).
-Since real datasets are too small to show the scaling. For this reason we generate three profiles from a known Gaussian mixture, with the true labels.
+The real datasets are too small to show the scaling. For this reason three profiles are generated from a known Gaussian mixture, with the true labels.
 \begin{itemize}
 \item \texttt{synth\_clean} ($K=4$, $D=10$): it satisfies the model. It is the reference for correctness.
 \item \texttt{synth\_overlap} ($K=5$, $D=20$): overlapping clusters, correlated and skewed variables. The diagonal model does not fit these data. The full model, instead, captures the correlations.
@@ -327,7 +327,7 @@ This section measures only the correctness of the clustering, not the performanc
 \begin{itemize}
 \item \emph{The problem.} EM does not choose the number of clusters $K$ by itself: it is an input. $\mathcal{L}$ alone is not enough to choose it, because with more clusters the model has more parameters and $\mathcal{L}$ usually grows.
 \item \emph{BIC.} The Bayesian Information Criterion~\cite{schwarz} is $\mathrm{BIC}=-2\mathcal{L}+q\ln N$, where $q$ is the number of free parameters of the model. The first term is low when the model describes the data well. The second one is a penalty, which grows with the number of parameters.
-\item \emph{AIC.} The Akaike Information Criterion~\cite{akaike} is $\mathrm{AIC}=-2\mathcal{L}+2q$. It is like the BIC, but every parameter costs 2 instead of $\ln N$. In our datasets $N$ is always larger than 7, so $\ln N>2$: the penalty of the AIC is weaker than the one of the BIC. This is why the AIC tends to choose a larger $K$.
+\item \emph{AIC.} The Akaike Information Criterion~\cite{akaike} is $\mathrm{AIC}=-2\mathcal{L}+2q$. It is like the BIC, but every parameter costs 2 instead of $\ln N$. In the datasets of the project $N$ is always larger than 7, so $\ln N>2$: the penalty of the AIC is weaker than the one of the BIC. This is why the AIC tends to choose a larger $K$.
 \item \emph{Relation between BIC and AIC.} They are two alternative criteria for the same choice, computed from the same run: they have the same first term, $-2\mathcal{L}$, and the same $q$, and they differ only in the weight of the penalty. The figure shows both, to see whether they indicate the same $K$.
 \item \emph{How they are used.} For both, the lower the value, the better the model. $q$ grows with $K$, because every cluster has its own weight, its own mean and its own variances (or its own covariance matrix). The best $K$, therefore, describes the data well without using too many parameters.
 \item \emph{How to read the figure.} For every dataset $K$ goes from 2 to 10. The thick curves are the BIC, the thin dotted ones the AIC, with one colour per model. Every curve shows the difference from the best value of its criterion in the panel, taken over the two models: 0 is the best pair (model, $K$) for that criterion. The star marks the best $K$ of every curve, the vertical dotted line the number of true classes.
