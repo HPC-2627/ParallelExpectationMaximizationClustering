@@ -12,8 +12,8 @@ All the figures of this section are generated from the logs. The figures follow 
 \subsection{Datasets Shown and Duration of the Runs}\label{sec:shown}
 \paragraph{Why synthetic datasets}
 \begin{itemize}
-\item \emph{Starting point.} Since our inital idea was to develop an algorithm to cluster patients based on their clinical conditions, we started from real datasets in the medical domain.
-\item \emph{The problem.} The public medical datasets we found are small: nine of the ten datasets of Table~\ref{tab:real} have at most 254\,000 rows. On 32 cores the measured part of a run ($t_E+t_M+t_{\mathrm{comm}}$) lasts from 0.7~ms to 0.19~s. Even on one core it exceeds one second only for \texttt{diabetes130} (1.1~s) and \texttt{cdc\_diabetes} (4.4~s) in the full model; \texttt{gene\_rnaseq}, in the diagonal model, reaches 0.97~s.
+\item \emph{Starting point.} Since our initial idea was to develop an algorithm to cluster patients based on their clinical conditions, we started from real datasets in the medical domain.
+\item \emph{The problem.} The public medical datasets we found are small: nine of the ten datasets of Table~\ref{tab:real} have at most 254\,000 rows. On 32 cores the measured part of a run ($t_E+t_M+t_{\mathrm{comm}}$) lasts from 0.7~ms to 0.19~s. Even on one core \vseq{} exceeds one second only for \texttt{diabetes130} (1.1~s) and \texttt{cdc\_diabetes} (4.4~s) in the full model; for \texttt{gene\_rnaseq}, in the diagonal model, it takes 0.97~s.
 \item \emph{Why it is a problem.} A run so short measures mostly the fixed costs (start and synchronization of the threads, latency of MPI) and the noise of the machine. The spread of the 3 repetitions, that is, (maximum $-$ minimum) / median, shows it. Over all the measured layouts:
 \begin{itemize}
 \item runs shorter than 10~ms: median spread 8.2\%, and above 70\% in one layout out of ten;
@@ -55,7 +55,7 @@ Below they will be called the \emph{long datasets}.
 \begin{itemize}
 \item The datasets not shown were measured with exactly the same procedure, and nothing was deleted.
 \item The logs of all the runs (14\,259) are in the repository, in \repolink{results/logs/diagonal} and \repolink{results/logs/full}, with one folder per version. The logs of the sweeps over $K$ and $D$ (264 runs) are in \repolink{results/logs/sweep}. The datasets are described in Tables~\ref{tab:real}--\ref{tab:sweeps}.
-\item The same script draws the figures with all the datasets (option \texttt{--min-run 0}). All the figures below are drawn from these logs.
+\item All the figures of this section are drawn from these logs by the script \repolink{src/plots-generate/plots-performance.py}. By default it applies the one-second threshold described above; with the option \texttt{-{}-min-run 0} it also draws the datasets excluded here.
 \end{itemize}
 
 \clearpage % Chapter IV: every figure and its description on a new page
@@ -63,16 +63,21 @@ Below they will be called the \emph{long datasets}.
 \paragraph{Cost as $K$ and $D$ grow, diagonal model} (Figure~\ref{fig:p1-diag}).
 \begin{itemize}
 \item \emph{What the figure shows.} How the time of one iteration changes when the clusters ($K$, on the left) or the variables ($D$, on the right) grow. The number of rows is always $N=250\,000$ (paragraph \emph{Sweeps over $K$ and $D$}). The parallel versions use 1 node, with 1 rank $\times$ 8 threads; \vseq{} uses 1 core.
-\item \emph{Dashed lines.} They show how the time should grow according to Table~\ref{tab:models}: as $K$ and as $D$.
+\item \emph{How the lines are computed.} The dashed lines show how the time should grow according to Table~\ref{tab:models}, as $K$ and as $D$, starting from the first point of \vseq{} ($K_0=2$ and $D_0=5$):
+\begin{align}
+\text{time per iteration (points):}&\quad t_{\mathrm{it}}=\frac{t_E+t_M+t_{\mathrm{comm}}}{\text{iterations}}\label{eq:tit}\\
+\text{dashed line, growing $K$:}&\quad t_{\mathrm{ref}}(K)=t_{\mathrm{it}}(K_0)\cdot\frac{K}{K_0}\label{eq:refk}\\
+\text{dashed line, growing $D$:}&\quad t_{\mathrm{ref}}(D)=t_{\mathrm{it}}(D_0)\cdot\frac{D}{D_0}\label{eq:refd}
+\end{align}
 \item \emph{Caution.} These runs are short: 34 out of 44 last less than one second, and a single iteration can last only 3~ms. The figure therefore shows the trend, not precise values.
-\item \emph{With $K$.} For large $K$, \vseq{} and Optimization~1 follow the dashed line: from $K=8$ up, every time $K$ doubles their time grows 1.9--2.0 times. For small $K$ they grow less: from $K=2$ to $K=64$ (32 times more) their time grows about 20 times.
+\item \emph{With $K$.} For large $K$, \vseq{} and Optimization~1 follow the dashed line: from $K=8$ up, every time $K$ doubles their time grows 1.9--2.0 times. For small $K$ they grow less: from $K=2$ to $K=64$ the dashed line grows $64/2=32$ times, the time of \vseq{} $438.3/22.3\approx 20$ times.
 \item \emph{With $D$.} The time grows less than expected: from $D=5$ to $D=50$ (10 times more) the time of \vseq{} grows only 3 times. The reason is that part of the work does not depend on $D$, for example the exponentials and the logarithms of every cluster, and with small $D$ this part weighs a lot.
-\item \emph{\vbase{} and Optimization~2.} They do the same computation and, with a single rank, they do not communicate: they should have the same time. In about half of the cases this is true, within 8\%. In the others Optimization~2 takes from 0.67 to 1.39 times the time of \vbase{}: these are short iterations, from 9 to 24~ms.
+\item \emph{\vbase{} and Optimization~2.} They do the same computation and, with a single rank, they do not communicate: they should have the same time. In about half of the cases this is true, within 8\%. In the others Optimization~2 takes from 0.67 to 1.39 times the time of \vbase{}, on iterations from 9 to 24~ms. A likely cause is the false sharing between the 8 threads (Section~\ref{sec:opt1-diag}): it depends on where the buffers are placed in memory, so it can differ between two programs that do the same computation.
 \end{itemize}
 
 \begin{figblock}
 {\centering
-\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P1-sweep-diagonal.pdf}
+\includegraphics[width=0.73\textwidth]{../../results/plots/performance/P1-sweep-diagonal.pdf}
 \captionof{figure}{Cost of one iteration as $K$ and $D$ grow, diagonal model.}\label{fig:p1-diag}
 \par}
 \end{figblock}
@@ -81,16 +86,20 @@ Below they will be called the \emph{long datasets}.
 \paragraph{Cost as $K$ and $D$ grow, full model} (Figure~\ref{fig:p1-full}).
 \begin{itemize}
 \item \emph{What the figure shows.} As in the diagonal model.
-\item \emph{Dashed lines.} They show how the time should grow according to Table~\ref{tab:models}: as $K$ and as $D^2$.
+\item \emph{How the lines are computed.} The points and the dashed line of $K$ use the same formulas~\eqref{eq:tit} and~\eqref{eq:refk}. With $D$, instead, the time should grow as $D^2$ (Table~\ref{tab:models}):
+\begin{equation}
+\text{dashed line, growing $D$:}\quad t_{\mathrm{ref}}(D)=t_{\mathrm{it}}(D_0)\cdot\left(\frac{D}{D_0}\right)^{2}\label{eq:refd2}
+\end{equation}
+For example, from $D=5$ to $D=50$ the dashed line grows $(50/5)^2=100$ times, while the time of \vseq{} goes from 74.2 to 1408.4~ms, that is, it grows $1408.4/74.2\approx 19$ times.
 \item \emph{Caution.} Also in this case some runs are short: 11 out of 44 last less than one second, and a single iteration can last only 5~ms. The figure has to be read as a trend.
 \item \emph{With $K$.} \vseq{} and Optimization~1 follow the dashed line: from $K=4$ up, every time $K$ doubles their time grows 1.9--2.0 times. From $K=2$ to $K=64$ (32 times more) their time grows 26 and 24 times.
 \item \emph{With $D$.} From $D=5$ to $D=50$ the time of \vseq{} grows 19 times: more than $D$ (10 times), but less than $D^2$ (100 times), for the same reason as in the diagonal model. For large $D$, however, the growth approaches $D^2$: from $D=35$ to $D=50$ the time of \vseq{} and of Optimization~1 doubles, almost as $D^2$ (2.04 times).
-\item \emph{\vbase{} and Optimization~2.} They should have the same time, as in the diagonal model. For $D$ from 20 to 50 they coincide within 2\%, and for $K=32$ and $K=64$ within 13\%. For small $K$ and $D$, instead, Optimization~2 takes from 0.43 to 0.82 times the time of \vbase{}: these are iterations from 28~ms to 0.2~s.
+\item \emph{\vbase{} and Optimization~2.} They should have the same time, as in the diagonal model. For $D$ from 20 to 50 they coincide within 2\%, and for $K=32$ and $K=64$ within 13\%. For small $K$ and $D$, instead, Optimization~2 takes from 0.43 to 0.82 times the time of \vbase{}, on iterations from 28~ms to 0.2~s. As in the diagonal model, a likely cause is the false sharing.
 \end{itemize}
 
 \begin{figblock}
 {\centering
-\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P1-sweep-full.pdf}
+\includegraphics[width=0.73\textwidth]{../../results/plots/performance/P1-sweep-full.pdf}
 \captionof{figure}{Cost of one iteration as $K$ and $D$ grow, full model.}\label{fig:p1-full}
 \par}
 \end{figblock}
@@ -100,7 +109,12 @@ Below they will be called the \emph{long datasets}.
 \paragraph{Time per iteration, diagonal model} (Figure~\ref{fig:p4-diag}).
 \begin{itemize}
 \item \emph{What the figure shows.} The time of one iteration as the cores grow, with the dataset fixed (strong scaling). There is one panel per dataset: \texttt{brainweb}, \texttt{synth\_overlap\_p08} and \texttt{synth\_overlap\_p16}. Both axes are on a logarithmic scale.
-\item \emph{Dashed line.} It is the ideal case: the time of \vseq{} divided by the number of cores.
+\item \emph{How the lines are computed.} The points are the time per iteration $t_{\mathrm{it}}$, formula~\eqref{eq:tit}, on $C$ cores. The dashed line is the ideal case; the gain of a doubling says how much the time drops when the cores go from $C$ to $2C$, and in the ideal case it is 2:
+\begin{align}
+\text{ideal time (dashed line):}&\quad t_{\mathrm{ideal}}(C)=\frac{t_{\mathrm{it}}\text{ of \vseq{}}}{C}\label{eq:tideal}\\
+\text{gain of a doubling:}&\quad g(C)=\frac{t_{\mathrm{it}}(C)}{t_{\mathrm{it}}(2C)}\label{eq:doubling}
+\end{align}
+For example, on \texttt{synth\_overlap\_p16} the ideal time on 32 cores is $927.4/32\approx 29.0$~ms, and \vbase{} takes 34.3~ms. From 16 to 32 cores its time goes from 66.4 to 34.3~ms: $g(16)=66.4/34.3\approx 1.94$.
 \item \emph{The three parallel versions.} They have almost the same time at every core count. On 8 cores: 0.40--0.44~s on \texttt{brainweb} and 64--66~ms on \texttt{synth\_overlap\_p08}. On 32 cores: 0.107--0.115~s and 17.3--17.6~ms.
 \item \emph{Doubling the cores.} The time is almost halved: every doubling divides it by 1.8--2.05. This also holds from 1 to 2 and from 2 to 4 nodes.
 \item \emph{On one core.} The parallel versions are as fast as \vseq{}; on \texttt{brainweb} they are even 9--12\% faster.
@@ -116,7 +130,7 @@ Below they will be called the \emph{long datasets}.
 \begin{figblock}
 \paragraph{Time per iteration, full model} (Figure~\ref{fig:p4-full}).
 \begin{itemize}
-\item \emph{What the figure shows.} As in the diagonal model, but on the datasets \texttt{brainweb}, \texttt{synth\_rare\_p08} and \texttt{synth\_rare\_p16}.
+\item \emph{What the figure shows.} As in the diagonal model, with the same formulas~\eqref{eq:tideal} and~\eqref{eq:doubling}, but on the datasets \texttt{brainweb}, \texttt{synth\_rare\_p08} and \texttt{synth\_rare\_p16}. For example, on \texttt{synth\_rare\_p16} the ideal time on 32 cores is $33.62/32\approx 1.05$~s, and \vbase{} takes 1.34~s.
 \item \emph{Optimization~1.} On the \texttt{synth\_rare} files it is clearly faster than the other versions, already on one core. Thanks to the blocks of rows (Section~\ref{sec:opt1-full}) it is 1.73 times faster than \vseq{} on the \texttt{synth\_rare} files: on \texttt{synth\_rare\_p16}, 19.4~s per iteration instead of 33.6~s. On all the long synthetic datasets the gain is 1.7--1.9 times.
 \item \emph{Optimization~1 and \vbase{}.} Optimization~1 stays about 2 times faster than \vbase{} at every core count (from 1.95 to 2.00 times on the \texttt{synth\_rare} files). On 32 cores it goes down to 0.67~s per iteration on \texttt{synth\_rare\_p16}.
 \item \emph{\vbase{} and Optimization~2.} They do the same computation and lie on the same curve, within 3\%. On 32 cores they need 1.33--1.34~s per iteration on \texttt{synth\_rare\_p16}. On one core, on the \texttt{synth\_rare} files, they take 14--17\% more time than \vseq{}; on \texttt{brainweb} only 2--3\%.
@@ -134,21 +148,42 @@ Below they will be called the \emph{long datasets}.
 \paragraph{Throughput: roofline, diagonal model} (Figure~\ref{fig:p10-diag}).
 \begin{itemize}
 \item \emph{What the figure shows.} How much useful work every version does per second, on 8 cores of one node (\texttt{pack:excl}), with the fastest split. There is one panel per dataset, the same as in Figure~\ref{fig:p4-diag}. The vertical axis is GFLOP/s, that is, billions of operations per second, computed on the computation time only ($t_E+t_M$, without the communication). The horizontal axis is the arithmetic intensity: how many operations are done for every byte read from or written to memory.
-\item \emph{How FLOP and bytes are counted.} They are not measured with hardware counters: they are counted on the formulas, in \texttt{include/perfmodel.h}. The count is the same for all the versions of a model, so a higher point means more useful work per second. \texttt{exp} and \texttt{log} count as a single operation: the values are therefore a lower bound.
+\item \emph{How FLOP and bytes are counted.} They are computed with these formulas, for one EM iteration and without the terms that do not depend on $N$:
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Per iteration} & \textbf{E-step} & \textbf{M-step} & \textbf{Total} \\
+\midrule
+FLOP, diagonal model & $N\,[K(3D+7)+2]$ & $NK(4D+1)$ & $N\,[K(7D+8)+2]$ \\
+FLOP, full model & $N\,[K(D^2+3D+7)+2]$ & $NK(D^2+3D+1)$ & $N\,[K(2D^2+6D+8)+2]$ \\
+\midrule
+Bytes, \vbase{}, Opt.~2 & $8ND+8NK$ & $8ND+8NK$ & $16N(D+K)$ \\
+Bytes, Opt.~1 & \multicolumn{2}{l}{$8ND$ (one pass for both steps)} & $8ND$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{2pt}
+Here $8ND$ bytes are the data $X$ and $8NK$ bytes the responsibilities. The axes of the figure are computed from these values:
+\begin{align}
+\text{horizontal axis, arithmetic intensity:}&\quad \text{FLOP per byte}=\frac{\text{FLOP}}{\text{bytes}}\label{eq:intensity}\\
+\text{vertical axis, performance:}&\quad \text{GFLOP/s}=\frac{\text{FLOP}}{(t_E+t_M)\cdot 10^9}\label{eq:gflops}
+\end{align}
+In the figure, FLOP, bytes and times are those of the whole run, that is, summed over all the iterations. For example, \texttt{synth\_overlap} ($D=20$, $K=5$) has $742N$ FLOP and $400N$ bytes per iteration in \vbase{}, that is 1.9~FLOP/byte. The FLOP count is the same for all the versions of a model, so a higher point means more useful work per second. \texttt{exp} and \texttt{log} count as a single operation: the values are therefore a lower bound.
 \item \emph{The lines: the limits of the node.} The solid line is the limit of 8 cores: on the left the memory bandwidth (97~GB/s, measured with STREAM), on the right the computation peak with the AVX-512 units (589~GFLOP/s). The dashed line is the peak of our binaries, compiled without \texttt{-march} and therefore with SSE2 instructions (74~GFLOP/s). The knee, the vertical dotted line, is at 6~FLOP/byte: on its left a code is limited by memory, on its right by computation.
 \item \emph{Overlapping points.} \vbase{} and Optimization~2 do the same computation and fall on the same point: they are drawn one inside the other.
-\item \emph{Synthetic files.} All the versions do about 23~GFLOP/s. They are on the left of the knee, but far below the memory limit: with 1.9~FLOP/byte the limit is about 180~GFLOP/s, so they use only about 13\% of the bandwidth. Optimization~1 fuses E-step and M-step: it reads the data only once and does not write the responsibilities, and its intensity rises from 1.9 to 4.6~FLOP/byte. The speed, however, stays the same.
+\item \emph{Synthetic files.} All the versions do about 23~GFLOP/s, that is, 31\% of the SSE2 peak of our binaries. \vbase{} and Optimization~2 are on the left of the knee, but far below the memory limit: with 1.9~FLOP/byte the limit is about 180~GFLOP/s, so they use only about 13\% of the bandwidth. Optimization~1 fuses E-step and M-step: it reads the data only once and does not write the responsibilities, and its intensity rises from 1.9 to 4.6~FLOP/byte. The speed, however, stays the same: the memory was not the limit, so moving fewer bytes does not help.
 \item \emph{\texttt{brainweb}.} With $D=1$ and $K=12$ the matrix of the responsibilities is 12 times larger than the data. \vbase{} and Optimization~2 have the lowest intensity (0.9~FLOP/byte), and all the versions do 5.4--5.5~GFLOP/s.
 \end{itemize}
 
 \begin{figblock}
 {\centering
-\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P10-roofline-diagonal.pdf}
+\includegraphics[width=0.75\textwidth]{../../results/plots/performance/P10-roofline-diagonal.pdf}
 \captionof{figure}{Roofline of one node (8 cores), diagonal model.}\label{fig:p10-diag}
 \par}
 \end{figblock}
 
-\clearpage % Chapter IV: every figure and its description on a new page
 \begin{figblock}
 \paragraph{Throughput: roofline, full model} (Figure~\ref{fig:p10-full}).
 \begin{itemize}
@@ -158,7 +193,7 @@ Below they will be called the \emph{long datasets}.
 \end{itemize}
 
 {\centering
-\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P10-roofline-full.pdf}
+\includegraphics[width=0.75\textwidth]{../../results/plots/performance/P10-roofline-full.pdf}
 \captionof{figure}{Roofline of one node (8 cores), full model.}\label{fig:p10-full}
 \par}
 \end{figblock}
@@ -168,7 +203,13 @@ Below they will be called the \emph{long datasets}.
 \begin{figblock}
 \paragraph{Speedup and efficiency, diagonal model} (Figures~\ref{fig:p2-diag} and~\ref{fig:p3-diag}).
 \begin{itemize}
-\item \emph{What the figures show.} How much faster the parallel versions are than \vseq{} as the cores grow, with the dataset fixed. The speedup is the time of \vseq{} divided by the time of the version; the efficiency is the speedup divided by the number of cores $C$. The datasets are the same as in Figure~\ref{fig:p4-diag}: \texttt{brainweb}, \texttt{synth\_overlap\_p08} and \texttt{synth\_overlap\_p16}.
+\item \emph{What the figures show.} How much faster the parallel versions are than \vseq{} as the cores grow, with the dataset fixed. The datasets are the same as in Figure~\ref{fig:p4-diag}: \texttt{brainweb}, \texttt{synth\_overlap\_p08} and \texttt{synth\_overlap\_p16}.
+\item \emph{How speedup and efficiency are computed.} They are computed from the time per iteration $t_{\mathrm{it}}$, formula~\eqref{eq:tit}, for a version that runs on $C=P\cdot T$ cores ($P$ ranks with $T$ threads each):
+\begin{align}
+\text{speedup:}&\quad S(C)=\frac{t_{\mathrm{it}}\text{ of \vseq{}}}{t_{\mathrm{it}}(C)\text{ of the version}}\label{eq:speedup}\\
+\text{efficiency:}&\quad E(C)=\frac{S(C)}{C}\label{eq:efficiency}
+\end{align}
+For example, on \texttt{synth\_overlap\_p16} one iteration takes 927.4~ms in \vseq{} and 34.3~ms in \vbase{} on 32 cores: $S(32)=927.4/34.3\approx 27$ and $E(32)=27/32\approx 0.85$.
 \item \emph{Dashed line.} It is the ideal case: speedup equal to $C$, efficiency equal to 1.
 \item \emph{On one node.} The versions are close to the ideal case: on 8 cores the speedup goes from 6.8 to 7.7.
 \item \emph{On 2 and 4 nodes.} The versions keep scaling: on 32 cores the speedup goes from 26.6 to 29.2, that is, an efficiency from 0.83 to 0.91.
@@ -193,7 +234,7 @@ Below they will be called the \emph{long datasets}.
 \begin{figblock}
 \paragraph{Speedup and efficiency, full model} (Figures~\ref{fig:p2-full} and~\ref{fig:p3-full}).
 \begin{itemize}
-\item \emph{What the figures show.} As in the diagonal model, but on the datasets \texttt{brainweb}, \texttt{synth\_rare\_p08} and \texttt{synth\_rare\_p16}, the same as in Figure~\ref{fig:p4-full}.
+\item \emph{What the figures show.} As in the diagonal model, with the same formulas~\eqref{eq:speedup} and~\eqref{eq:efficiency}, but on the datasets \texttt{brainweb}, \texttt{synth\_rare\_p08} and \texttt{synth\_rare\_p16}, the same as in Figure~\ref{fig:p4-full}.
 \item \emph{Optimization~1.} On the \texttt{synth\_rare} files, on 32 cores, the speedup is about 50 (from 49.1 to 50.0): the efficiency is therefore about 1.55, above the ideal case.
 \item \emph{Why the efficiency exceeds 1.} It is not a superlinear scaling. On one core Optimization~1 is already 1.73 times faster than \vseq{}, thanks to the blocks of rows (Section~\ref{sec:opt1-full}). Then it scales almost ideally: from 1 to 32 cores its time drops about 29 times. The speedup is the product of the two gains.
 \item \emph{\vbase{} and Optimization~2.} They have almost the same speedup, because they have almost the same time (Figure~\ref{fig:p4-full}). On 32 cores the speedup goes from 24.1 to 25.2, that is, an efficiency from 0.75 to 0.79.
@@ -229,11 +270,12 @@ Below they will be called the \emph{long datasets}.
 \end{itemize}
 In short: the more rows the dataset has, the more cores it is worth using.
 \item \emph{Optimization~1.} It has almost the same speedup as \vbase{}.
+\item \emph{Optimization~2.} On 32 cores it is clearly faster than \vbase{} on the small tables: from 2.0 to 3.0 times on the six real datasets with at most 70\,000 rows, \texttt{gene\_rnaseq} excluded. For example, the speedup is 9.7 against 3.2 on \texttt{eeg\_eye\_state} and 20.9 against 10.5 on \texttt{cardiovascular}. These iterations last less than 1~ms, and in \vbase{} from 56 to 95\% of this time is communication: it is the case for which Optimization~2 was designed (Section~\ref{sec:opt2-diag}). It is not noise: on all six datasets the repetitions of the two versions never overlap. On the synthetic files, from 250\,000 rows up, the gain is at most 6\%.
 \item \emph{\texttt{gene\_rnaseq}.} It is the exception: it has only 801 rows, but 20\,264 variables, so every row requires a lot of computation. On 32 cores its speedup reaches 14.4. What matters, therefore, is not the number of rows itself, but how much computation there is to divide among the cores.
 \end{itemize}
 
 {\centering
-\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P12-size-diagonal.pdf}
+\includegraphics[width=0.74\textwidth]{../../results/plots/performance/P12-size-diagonal.pdf}
 \captionof{figure}{Speedup against the number of rows, all the datasets, diagonal model.}\label{fig:p12-diag}
 \par}
 \end{figblock}
@@ -252,10 +294,11 @@ In short: the more rows the dataset has, the more cores it is worth using.
 \end{itemize}
 In short, here too: the more rows the dataset has, the more cores it is worth using.
 \item \emph{Optimization~1.} From a few thousand rows up its speedup is higher than that of the other two versions, because it is faster already on one core (Figures~\ref{fig:p2-full} and~\ref{fig:p3-full}): on 32 cores it reaches up to 62.1.
+\item \emph{Optimization~2.} On 32 cores it is clearly faster than \vbase{} only on the two datasets with fewer than 300 rows, from 2.2 to 2.4 times. From 2\,000 to about 100\,000 rows the ratio goes from 0.9 to 2.5, but on three datasets out of five the repetitions of the two versions overlap. From 250\,000 rows up the two versions coincide within 3\%: every row requires more computation than in the diagonal model, so the communication weighs less.
 \end{itemize}
 
 {\centering
-\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P12-size-full.pdf}
+\includegraphics[width=0.74\textwidth]{../../results/plots/performance/P12-size-full.pdf}
 \captionof{figure}{Speedup against the number of rows, all the datasets, full model.}\label{fig:p12-full}
 \par}
 \end{figblock}
@@ -265,7 +308,13 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \begin{figblock}
 \paragraph{Gain of the optimizations, diagonal model} (Figure~\ref{fig:p9-diag}).
 \begin{itemize}
-\item \emph{What the figure shows.} For every long dataset, the time of Optimization~1 and of Optimization~2 divided by the time of \vbase{}, on 32 cores (4 nodes). Below 1 the version is faster than \vbase{}, above 1 it is slower. On the left of the dotted line there is the real dataset, on the right the synthetic ones.
+\item \emph{What the figure shows.} For every long dataset, the time of Optimization~1 and of Optimization~2 compared with the time of \vbase{}, on 32 cores (4 nodes). On the left of the dotted line there is the real dataset, on the right the synthetic ones.
+\item \emph{How the gain is computed.} The height of every bar is the ratio $R$ between the two times per iteration~\eqref{eq:tit}, on the same dataset and the same number of cores. Its inverse $G$ says how many times the optimization is faster than \vbase{}:
+\begin{align}
+\text{time ratio (bars):}&\quad R=\frac{t_{\mathrm{it}}\text{ of the optimization}}{t_{\mathrm{it}}\text{ of \vbase{}}}\label{eq:ratio}\\
+\text{gain:}&\quad G=\frac{1}{R}\label{eq:gain}
+\end{align}
+With $R<1$ the optimization is faster than \vbase{}, with $R>1$ it is slower. For example, on \texttt{brainweb} one iteration takes 106.9~ms in Optimization~1 and 110.1~ms in \vbase{}: $R=106.9/110.1\approx 0.97$ and $G\approx 1.03$, that is, 3\% faster.
 \item \emph{Dashed line.} It is \vbase{}, that is, the value 1.
 \item \emph{Optimization~1.} It goes from 0.97 to 0.99: it is at most 3\% faster than \vbase{}. The fusion of E-step and M-step reads the data only once, but the speed of the computation stays the same, as the roofline already showed (Figure~\ref{fig:p10-diag}).
 \item \emph{Optimization~2.} It goes from 0.97 to 1.05: it has almost the same time as \vbase{}, with small differences in both directions. It reduces only the communication, which on these datasets is a small part of the time (Section~\ref{sec:breakdown}).
@@ -281,7 +330,7 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \begin{figblock}
 \paragraph{Gain of the optimizations, full model} (Figure~\ref{fig:p9-full}).
 \begin{itemize}
-\item \emph{What the figure shows.} As in the diagonal model, on the long datasets of the full model.
+\item \emph{What the figure shows.} As in the diagonal model, with the same formulas~\eqref{eq:ratio} and~\eqref{eq:gain}, on the long datasets of the full model. For example, on \texttt{synth\_rare\_p16} one iteration takes 672.4~ms in Optimization~1 and 1336.1~ms in \vbase{}: $R\approx 0.50$ and $G\approx 2$, that is, 2 times faster.
 \item \emph{Optimization~1.} On the synthetic files it goes from 0.48 to 0.51: it is about 2 times faster than \vbase{} (from 1.95 to 2.07 times). The gain comes mostly from the blocks of rows (Section~\ref{sec:opt1-full}), and it stays the same at every core count (Figure~\ref{fig:p4-full}).
 \item \emph{\texttt{brainweb}.} Optimization~1 reaches only 0.88: with a single variable ($D=1$) the blocks of rows are of little use, as already seen for the speedup (Figures~\ref{fig:p2-full} and~\ref{fig:p3-full}).
 \item \emph{Optimization~2.} It goes from 0.98 to 1.02: it has the same time as \vbase{}, for the same reason as in the diagonal model.
@@ -300,6 +349,12 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \paragraph{Where the time goes, diagonal model} (Figure~\ref{fig:p8-diag}).
 \begin{itemize}
 \item \emph{What the figure shows.} In which phases the time of a run is spent. Every bar is one whole run, and the colours show how much of the time goes to every phase: E-step (green), M-step (blue), MPI communication (red) and reading of the dataset (yellow). Every bar reaches 100\%, and the number above it is the duration of the run. The bars are on 1, 8 and 32 cores; on 1 core there is also \vseq{} (\texttt{seq}). The datasets are the same as in Figure~\ref{fig:p4-diag}.
+\item \emph{How the shares are computed.} The times are those of the whole run:
+\begin{align}
+\text{duration of the run (number above the bar):}&\quad t_{\mathrm{tot}}=t_E+t_M+t_{\mathrm{comm}}+t_{\mathrm{read}}\label{eq:ttot}\\
+\text{share of a phase (height of its colour):}&\quad \text{share}=\frac{t_{\mathrm{phase}}}{t_{\mathrm{tot}}}\cdot 100\,\%\label{eq:share}
+\end{align}
+where $t_{\mathrm{phase}}$ is one of the four times of~\eqref{eq:ttot}. For example, \vbase{} on \texttt{synth\_overlap\_p16} with 8 cores has $t_{\mathrm{tot}}=14.04+4.96+0.68+0.03\approx 19.7$~s: the M-step is $4.96/19.7\approx 25\%$ of the run and the communication $0.68/19.7\approx 3.5\%$.
 \item \emph{Communication.} It also includes the wait for the slowest ranks. It is always a small part of the run: at most 8\% on one node and 11\% on 32 cores, both on \texttt{brainweb}. On the synthetic files, on 32 cores, it is from 3.5 to 6.5\%.
 \item \emph{Computation.} All the rest of the time is computation (E-step and M-step): it is almost the whole run. The M-step is about a quarter of the run on the synthetic files, and from 12 to 16\% on \texttt{brainweb}.
 \item \emph{Optimization~1.} Its bars are almost all green: it does E-step and M-step in a single pass over the data, and all the computation is counted as E-step.
@@ -316,7 +371,7 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \begin{figblock}
 \paragraph{Where the time goes, full model} (Figure~\ref{fig:p8-full}).
 \begin{itemize}
-\item \emph{What the figure shows.} As in the diagonal model, on the datasets of Figure~\ref{fig:p4-full}.
+\item \emph{What the figure shows.} As in the diagonal model, with the same formulas~\eqref{eq:ttot} and~\eqref{eq:share}, on the datasets of Figure~\ref{fig:p4-full}. For example, \vbase{} on \texttt{synth\_rare\_p16} with 8 cores has $t_{\mathrm{tot}}=93.51+65.01+0.83+0.08\approx 159.4$~s: the M-step is $65.01/159.4\approx 41\%$ of the run and the communication $0.83/159.4\approx 0.5\%$.
 \item \emph{Communication.} Here too it is a small part of the run: at most 8\% on one node and 11\% on 32 cores, both on \texttt{brainweb}. On the \texttt{synth\_rare} files it is less than 2\%.
 \item \emph{Computation.} All the rest of the time is computation. The part to reduce, therefore, is the computation, not the communication. This is why Optimization~1, which reduces the computation, gains much more than Optimization~2, which reduces the communication (Figure~\ref{fig:p9-full}).
 \item \emph{M-step.} In \vbase{} and Optimization~2, on the \texttt{synth\_rare} files, the M-step is about 40\% of the run. On one core it is a larger part than in \vseq{} (31--32\%), and indeed the run lasts longer: on \texttt{synth\_rare\_p16}, 1162 and 1168~s against 1009~s. This is why their efficiency starts below 1 (Figure~\ref{fig:p3-full}).
@@ -334,7 +389,12 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \paragraph{What $t_{\mathrm{comm}}$ contains}
 \begin{itemize}
 \item \emph{What it measures.} $t_{\mathrm{comm}}$ is the time spent inside \texttt{MPI\_Allreduce}. It also includes the wait for the slowest rank (Section~\ref{sec:method}): a collective does not end until all the ranks have reached it. In Optimization~2 of the full model it also includes the two copies of the lower triangle, before and after the send.
-\item \emph{How the two parts are separated.} The logs also contain the compute time of every rank. The \emph{wait} is the difference between the slowest and the fastest rank; what is left is the real cost of the \emph{collectives}. The \emph{imbalance} is how much longer the slowest rank computes than the average of the ranks.
+\item \emph{How the two parts are separated.} The logs also contain the compute time $t_p$ of every rank $p$. The \emph{wait} is the difference between the slowest and the fastest rank; what is left is the real cost of the \emph{collectives}:
+\begin{align}
+\text{wait}&=\frac{\max_p t_p-\min_p t_p}{\text{iterations}}\label{eq:wait}\\
+\text{collectives}&=\frac{t_{\mathrm{comm}}}{\text{iterations}}-\text{wait}\label{eq:collectives}
+\end{align}
+For example, in a run of \vbase{} (\texttt{synth\_overlap\_p16}, 4 nodes, 2 ranks $\times$ 4 threads per node, 145 iterations) the ranks compute from 6.39 to 7.28~s and $t_{\mathrm{comm}}=0.99$~s: the wait is $(7.28-6.39)/145\approx 6.2$~ms, the collectives $0.99/145-6.2~\text{ms}\approx 0.6$~ms. The \emph{imbalance} is the one of formula~\eqref{eq:imbalance}.
 \item \emph{Which runs.} The values are per iteration, on 2 and 4 nodes (\texttt{scatter:excl}), and they are medians over the runs of the long datasets. When a split is given, for example 2 ranks $\times$ 4 threads per node, it is the same for all the versions, so the versions are compared in the same conditions. In the values \emph{with the splits of the figures}, instead, every version uses its own fastest division between ranks and threads: for example 8 ranks $\times$ 1 thread per node for \vbase{} and Optimization~2, and 2 ranks $\times$ 4 threads for Optimization~1 in the diagonal model.
 \item \emph{Diagonal model.}
 \begin{itemize}
@@ -354,14 +414,20 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \paragraph{Load imbalance, diagonal model} (Figure~\ref{fig:p11-diag}).
 \begin{itemize}
 \item \emph{What the figure shows.} Whether the MPI ranks all work for the same time. The version is Optimization~2, on the largest synthetic file (\texttt{synth\_overlap\_p16}). Every bar is one way of dividing the cores: under the bar there are the nodes, the ranks and the threads per rank (for example \texttt{2 nodes, 8 $\times$ 2} means 2 nodes, 8 ranks in total and 2 threads per rank). The height of the bar is the average compute time of a rank. The small black line on top goes from the fastest rank to the slowest one: the longer it is, the more imbalanced the ranks are.
-\item \emph{The number above the bar.} It is how much longer the slowest rank computes than the average. At every iteration the other ranks wait for it, and this wait ends up in $t_{\mathrm{comm}}$.
+\item \emph{How the imbalance is computed.} Let $t_p=t_E+t_M$ be the compute time of rank $p$ in the whole run, without the communication, and $P$ the number of ranks:
+\begin{align}
+\text{average time (height of the bar):}&\quad t_{\mathrm{avg}}=\frac{1}{P}\sum_{p} t_p\label{eq:tavg}\\
+\text{slowest rank (top of the black line):}&\quad t_{\mathrm{max}}=\max_{p}\, t_p\label{eq:tmax}\\
+\text{imbalance (number above the bar):}&\quad I=\left(\frac{t_{\mathrm{max}}}{t_{\mathrm{avg}}}-1\right)\cdot 100\,\%\label{eq:imbalance}
+\end{align}
+$I$ is therefore how much longer the slowest rank computes than the average; with $I=0$ all the ranks work for the same time. At every iteration the other ranks wait for the slowest one, and this wait ends up in $t_{\mathrm{comm}}$. For example, on one node with 4 $\times$ 2 the average is 20.25~s and the slowest rank takes 25.53~s: $I=(25.53/20.25-1)\cdot 100\,\%\approx 26\%$.
 \item \emph{One thread per rank.} The ranks are balanced: the slowest one computes at most 1.3\% more than the average, on one node and on several.
 \item \emph{2 or 4 threads per rank.} The slowest rank computes 6 to 26\% more than the average, and the others wait for it at every iteration.
 \item \emph{Average time.} With threads the average time of the ranks also grows. On one node, with 8 cores, the average is 18.3~s with 8 $\times$ 1, 20.3~s with 4 $\times$ 2 and 27.1~s with 2 $\times$ 4.
 \end{itemize}
 
 {\centering
-\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P11-imbalance-diagonal.pdf}
+\includegraphics[width=0.79\textwidth]{../../results/plots/performance/P11-imbalance-diagonal.pdf}
 \captionof{figure}{Load imbalance between the MPI ranks, Optimization~2, diagonal model.}\label{fig:p11-diag}
 \par}
 \end{figblock}
@@ -370,14 +436,14 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \begin{figblock}
 \paragraph{Load imbalance, full model} (Figure~\ref{fig:p11-full}).
 \begin{itemize}
-\item \emph{What the figure shows.} As in the diagonal model (Figure~\ref{fig:p11-diag}), on the largest synthetic file of the full model (\texttt{synth\_rare\_p16}). Bars, black lines and numbers above the bars are read in the same way.
+\item \emph{What the figure shows.} As in the diagonal model (Figure~\ref{fig:p11-diag}), on the largest synthetic file of the full model (\texttt{synth\_rare\_p16}). Bars, black lines and numbers above the bars are read in the same way, with the same formulas~\eqref{eq:tavg}--\eqref{eq:imbalance}. For example, on 2 nodes with 8 $\times$ 2 the average is 87.9~s and the slowest rank takes 95.7~s: $I\approx 8.9\%$.
 \item \emph{One thread per rank.} The ranks are balanced: the slowest one computes at most 0.2\% more than the average, on one node and on several.
 \item \emph{2 or 4 threads per rank.} On one node the slowest rank computes 1.6 to 2.4\% more than the average; on 2 and 4 nodes more, from 5.8 to 8.9\%. The imbalance still stays smaller than in the diagonal model, where it reaches 26\%.
 \item \emph{Average time.} With threads the average time of the ranks also grows. On one node, with 8 cores, the average is 159~s with 8 $\times$ 1, 178~s with 4 $\times$ 2 and 204~s with 2 $\times$ 4.
 \end{itemize}
 
 {\centering
-\includegraphics[width=0.82\textwidth]{../../results/plots/performance/P11-imbalance-full.pdf}
+\includegraphics[width=0.79\textwidth]{../../results/plots/performance/P11-imbalance-full.pdf}
 \captionof{figure}{Load imbalance between the MPI ranks, Optimization~2, full model.}\label{fig:p11-full}
 \par}
 \end{figblock}
@@ -388,8 +454,12 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \begin{itemize}
 \item \emph{What the figure shows.} The best way to divide the 8 cores of one node between MPI ranks and OpenMP threads. The version is Optimization~2, on the largest synthetic file (\texttt{synth\_overlap\_p16}). The node is reserved (\texttt{pack:excl}).
 \item \emph{How to read it.} Every bar is one division of the cores: from 8 ranks $\times$ 1 thread, on the left, to 1 rank $\times$ 8 threads, on the right. The bar red bordered is the fastest.
-\item \emph{Time per iteration.} Every run performs many EM iterations on the whole dataset. Their total time (E-step, M-step and communication, without the reading of the file and the initialization) is divided by the number of iterations: the height of the bar is therefore the average time of one iteration (Section~\ref{sec:method}). 
-\item \emph{Link with the duration of the run.} To get the duration of the whole run, the one written above the bars of Figure~\ref{fig:p8-diag}, it is enough to multiply by the number of iterations. With 8 ranks $\times$ 1 thread, for example, the run performs 145 iterations: $0.131~\text{s} \times 145 \approx 19$~s.
+\item \emph{How the times are computed.} The height of every bar is the time per iteration $t_{\mathrm{it}}$, formula~\eqref{eq:tit}: the time of E-step, M-step and communication, without the reading of the file and the initialization, divided by the number of iterations. All the divisions use the same cores, $P\cdot T=8$. From $t_{\mathrm{it}}$ we get:
+\begin{align}
+\text{duration of the run:}&\quad t_{\mathrm{run}}=t_{\mathrm{it}}\cdot\text{iterations}\label{eq:trun}\\
+\text{extra time over the fastest division:}&\quad \Delta=\left(\frac{t_{\mathrm{it}}}{t_{\mathrm{it}}\text{ of the fastest}}-1\right)\cdot 100\,\%\label{eq:extra}
+\end{align}
+For example, with 8 ranks $\times$ 1 thread the run performs 145 iterations: $t_{\mathrm{run}}=0.131~\text{s}\cdot 145\approx 19$~s, the duration written above the bars of Figure~\ref{fig:p8-diag} (which also counts the reading, less than 1\%). With 4 ranks $\times$ 2 threads $t_{\mathrm{it}}=0.225$~s: $\Delta=(0.225/0.131-1)\cdot 100\,\%\approx 72\%$.
 \item \emph{Result.} The fastest division is 8 ranks $\times$ 1 thread, with 0.131~s per iteration. The others take from 0.176 to 0.225~s, that is, 35 to 72\% more. The reason is the way Optimization~2 uses the threads (Section~\ref{sec:disc-split}).
 \item \emph{1 rank $\times$ 8 threads.} It is the second fastest, but the other figures do not use it. On 2 and 4 nodes, in fact, it was not possible to run with a single rank per node. At start-up, Open MPI must assign to every rank the cores on which it works: this step is called \emph{binding}. On several nodes, with a single rank per node, this assignment failed, and the runs did not start. To use the same rule at every core count, these divisions are excluded everywhere, also on one node (Section~\ref{sec:method}).
 \end{itemize}
@@ -404,7 +474,7 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \begin{figblock}
 \paragraph{Ranks $\times$ threads on one node, full model} (Figure~\ref{fig:p7-full}).
 \begin{itemize}
-\item \emph{What the figure shows.} As in the diagonal model (Figure~\ref{fig:p7-diag}), on the largest synthetic file of the full model (\texttt{synth\_rare\_p16}). Bars and times are read in the same way.
+\item \emph{What the figure shows.} As in the diagonal model (Figure~\ref{fig:p7-diag}), on the largest synthetic file of the full model (\texttt{synth\_rare\_p16}). Bars and times are read in the same way, with the same formulas~\eqref{eq:trun} and~\eqref{eq:extra}. For example, with 1 rank $\times$ 8 threads $t_{\mathrm{it}}=5.88$~s, against 5.32~s of the fastest division: $\Delta=(5.88/5.32-1)\cdot 100\,\%\approx 10.5\%$.
 \item \emph{Result.} Here too the fastest division is 8 ranks $\times$ 1 thread, with 5.32~s per iteration. The others take from 5.88 to 7.19~s, that is, 10.5 to 35\% more. The difference is therefore smaller than in the diagonal model, where it reaches 72\%.
 \item \emph{1 rank $\times$ 8 threads.} Also in this case it is the second fastest, with 5.88~s, and it is excluded from the other figures for the same reason.
 \end{itemize}
@@ -440,7 +510,7 @@ In short, here too: the more rows the dataset has, the more cores it is worth us
 \item \emph{What the figure shows.} As in the diagonal model (Figure~\ref{fig:p6-diag}), on the largest synthetic file of the full model (\texttt{synth\_rare\_p16}).
 \item \emph{On several nodes.} As in the diagonal model, shared \texttt{scatter} is the slowest: on 2 nodes it takes 9.0~s per iteration, 2.4 to 2.8 times the other placements. On 4 nodes the fastest is reserved \texttt{scatter}, with 2.05~s. On 2 nodes, instead, the fastest is reserved \texttt{pack}, with 3.20~s, that is, the 16 cores on a single node.
 \item \emph{One node.} Here, unlike in the diagonal model, the difference is clear: the shared node is slower by about 10\%, while the repetitions vary by only 3--4\%.
-\item \emph{With the best division.} The same effect is also visible with the fastest division of every version, that is, the one of the other figures. On 8 cores of one node, on the long datasets of the full model, \vbase{} and Optimization~2 are 15 to 22\% slower on the shared node: they depend on the memory bandwidth and on the caches, which there are also used by the other jobs. Optimization~1 is at most 5\% slower.
+\item \emph{With the best division.} The same effect is also visible with the fastest division of every version, that is, the one of the other figures. On 8 cores of one node, on the long datasets of the full model, \vbase{} and Optimization~2 are 15 to 22\% slower on the shared node, while Optimization~1 is at most 5\% slower. The extra time is in the computation. The memory bandwidth is not the cause: these versions use at most 6 of the 97~GB/s of 8 cores (Figure~\ref{fig:p10-full}). Possible causes are the L3 cache and the clock frequency, which also depend on the other jobs, but we did not measure them.
 \item \emph{Why the other figures use reserved nodes.} To compare the versions, the measurements must be repeatable: the same run, repeated 3 times, must give almost the same time. On a shared node, however, other jobs can use the same memory and the same caches, and the time changes from one repetition to the next. Over all the runs longer than one second, the typical (median) difference between the 3 repetitions is:
 \begin{itemize}
 \item on one node: 1.6\% if it is shared (\texttt{pack}) and 1.0\% if it is reserved (\texttt{pack:excl});
@@ -461,7 +531,12 @@ This is why the other figures use only reserved nodes: \texttt{pack:excl} on one
 \paragraph{Weak scaling, diagonal model} (Figure~\ref{fig:p5-diag}).
 \begin{itemize}
 \item \emph{What the figure shows.} What happens when the cores and the data grow together. The file \texttt{synth\_overlap\_p}$C$ has $C$ times the rows of \texttt{synth\_overlap\_p01}, and runs on $C$ cores: every core therefore always has the same number of rows (Section~\ref{sec:dataset}). In the ideal case the time per iteration stays the same.
-\item \emph{Efficiency.} It is the time per iteration of a version on 1 core, with \texttt{p01}, divided by its time on $C$ cores, with \texttt{p}$C$. Every version is compared with itself, not with \vseq{}. In the ideal case it is 1: this is the dashed line.
+\item \emph{How the efficiency is computed.} With $N_0=250\,000$ rows per core and the time per iteration $t_{\mathrm{it}}$ of formula~\eqref{eq:tit}:
+\begin{align}
+\text{rows of the file on $C$ cores:}&\quad N=N_0\cdot C\label{eq:weakn}\\
+\text{weak-scaling efficiency:}&\quad E_w(C)=\frac{t_{\mathrm{it}}\text{ on 1 core with }N_0\text{ rows}}{t_{\mathrm{it}}\text{ on }C\text{ cores with }N_0\cdot C\text{ rows}}\label{eq:weakeff}
+\end{align}
+The two times are of the same version: every version is compared with itself, not with \vseq{}. Unlike the strong-scaling efficiency~\eqref{eq:efficiency}, there is no division by $C$, because here the work grows together with the cores. In the ideal case $E_w(C)=1$: this is the dashed line. For example, \vbase{} takes 57.9~ms on 1 core with \texttt{p01} and 66.4~ms on 16 cores with \texttt{p16}: $E_w(16)=57.9/66.4\approx 0.87$.
 \item \emph{On one node.} The efficiency drops a little as the cores grow: from 0.94--0.99 on 2 cores to 0.88--0.90 on 8 cores. The time per iteration goes from 0.058~s on 1 core to 0.064--0.066~s on 8 cores.
 \item \emph{On 2 nodes.} On 16 cores the efficiency is 0.87--0.88, almost the same as on 8 cores: moving to the second node costs almost nothing.
 \item \emph{The three versions.} They follow the same trend.
@@ -477,7 +552,7 @@ This is why the other figures use only reserved nodes: \texttt{pack:excl} on one
 \begin{figblock}
 \paragraph{Weak scaling, full model} (Figure~\ref{fig:p5-full}).
 \begin{itemize}
-\item \emph{What the figure shows.} As in the diagonal model (Figure~\ref{fig:p5-diag}), with the same files \texttt{synth\_overlap\_p}$C$.
+\item \emph{What the figure shows.} As in the diagonal model (Figure~\ref{fig:p5-diag}), with the same files \texttt{synth\_overlap\_p}$C$ and the same formulas~\eqref{eq:weakn} and~\eqref{eq:weakeff}. For example, \vbase{} takes 421.0~ms on 1 core with \texttt{p01} and 460.7~ms on 16 cores with \texttt{p16}: $E_w(16)=421.0/460.7\approx 0.91$.
 \item \emph{On one node.} The efficiency drops from 0.99 on 2 cores to 0.90--0.91 on 8 cores.
 \item \emph{On 2 nodes.} On 16 cores the efficiency is 0.90--0.92, as on 8 cores: here too the second node costs almost nothing.
 \item \emph{The three versions.} They follow the same trend. Optimization~1 is about 2 times faster (0.20~s per iteration on 1 core, against 0.42~s of \vbase{}), but its efficiency is the same, because every version is compared with itself.
