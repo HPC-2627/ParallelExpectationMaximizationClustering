@@ -5,36 +5,68 @@
 \begin{itemize}
 \item \emph{The programs.} The EM algorithm for Gaussian mixtures was parallelized with a hybrid MPI+OpenMP design, for the diagonal and for the full model. For every model there are four versions: \vseq{}, \vbase{} and two optimizations. In total there are eight programs.
 \item \emph{The design.} The rows are split among the ranks and the threads, the parameters are copied on every rank, and at every iteration the ranks exchange only their partial sums. This is why the communication does not depend on the number of rows.
-\item \emph{The dependences.} The data dependence analysis of every OpenMP loop shows that all the dependences are removed by privatization, reductions and the end of the loop. Only the recurrences that are part of EM itself remain.
-\item \emph{Correctness.} Over all the 14\,259 runs, the parallel versions make the same iterations as \vseq{} and reach the same log-likelihood, with a relative difference below $10^{-8}$ (Section~\ref{sec:method}).
+\item \emph{The dependences.} The data dependence analysis of every OpenMP loop shows that all the dependences are removed by privatization, reductions and the end of the loop. Only the recurrences that belong to the algorithm itself remain.
+\item \emph{Correctness.} Over all the 14\,259 runs, the parallel versions make the same number of iterations as \vseq{} and reach the same log-likelihood, with a relative difference below $10^{-8}$ (Section~\ref{sec:method}).
 \end{itemize}
 
 \subsection{Results}
-The measurements were made on up to 4 nodes (32 cores) of the HPC3 cluster, and on up to 2 nodes (16 cores) for the weak scaling. The figures use reserved nodes and, for every core count, the fastest division with at least 2 ranks per node. There are four results:
+The measurements were made on up to 4 nodes (32 cores) of the HPC3 cluster, and on up to 2 nodes (16 cores) for the weak scaling. The figures use reserved nodes and, for every core count, the fastest division with at least 2 ranks per node. There are five results:
 \begin{itemize}
-\item \emph{The size of the dataset is relevant.} The available public medical datasets are too small: on 32 cores their runs last at most 0.19~s, and \vseq{} is enough. On large data, that is, the synthetic files of 0.5 to 4 million rows and the 11.9 million voxels of \texttt{brainweb}, the parallel versions scale.
-\item \emph{Computation is the real bottleneck.} All the versions scale. In the diagonal model, on 32 cores, the three versions reach a speedup of 27--29; here there is nothing to divide into blocks, and the versions stay within 8\% of each other. In the full model \vbase{} and Optimization~2 reach 24--25, Optimization~1 about 50 on the synthetic files: the blocks of rows make every core about 2 times faster than \vbase{}, at every core count. On \texttt{brainweb}, where $D=1$ and the blocks are of little use, Optimization~1 reaches 27.
-\item \emph{Improving the communication helps only on short iterations.} Optimization~2 removes most of the cost of the collectives: with 2 ranks $\times$ 4 threads per node it drops from 0.60~ms to 0.08~ms per iteration in the diagonal model, and from 6.5~ms to 0.50~ms in the full one. On the long datasets, however, the collectives are at most 4\% of an iteration: up to 32 cores its time depends on the local computation, not on the communication. On the small tables, instead, the communication dominates: in the diagonal model, on 32 cores, Optimization~2 is from 2.0 to 3.0 times faster than \vbase{} on the real datasets with at most 70\,000 rows, \texttt{gene\_rnaseq} excluded.
-\item \emph{With threads the division matters.} On one node \vbase{} and Optimization~2 are up to 1.9 times slower with 4 threads per rank than with one, and up to 4.0 times on 4 nodes. With threads, moreover, their ranks become imbalanced: up to 19\% median. Optimization~1, without false sharing, changes by at most 8\% between the divisions.
+\item \emph{The size of the dataset is relevant.} The available public medical datasets are too small: on 32 cores their runs last at most 0.19~s, and \vseq{} is enough. On large data, that is, the long synthetic files (2 to 4 million rows in the diagonal model, 0.5 to 4 million in the full one) and the 11.9 million voxels of \texttt{brainweb}, the parallel versions scale.
+\item \emph{Computation is the real bottleneck.} On 32 cores, every parallel version is much faster than \vseq{} of the same model:
+\begin{itemize}
+\item \emph{Diagonal model.} The three parallel versions are almost equal: they are all 27--29 times faster.
+\item \emph{Full model.} Optimization~1 is the best one:
+\begin{itemize}
+\item \vbase{} full and Optimization~2 full: 24--25.5 times faster;
+\item Optimization~1 full, on the synthetic files: about 50 times faster, because it processes the rows in blocks;
+\item Optimization~1 full, on \texttt{brainweb}: 27 times faster, because with a single variable ($D=1$) the blocks are of little use.
+\end{itemize}
+\end{itemize}
+In short, on the long datasets: making the computation faster (Optimization~1 full) can double the speed, while reducing the communication (Optimization~2) changes almost nothing.
+\item \emph{The weak scaling is good.} With 250\,000 rows per core, on 16 cores (2 nodes) the efficiency is 0.87--0.88 in the diagonal model and 0.90--0.92 in the full one. Moving to the second node costs almost nothing.
+\item \emph{Improving the communication helps only on short iterations.} Optimization~2 greatly reduces the communication time (the collectives). On 32 cores, with 2 ranks $\times$ 4 threads per node, at every iteration it drops:
+\begin{itemize}
+\item \emph{diagonal model}: from 0.60 to 0.08~ms;
+\item \emph{full model}: from 6.5 to 0.50~ms.
+\end{itemize}
+How much this saving matters depends on the dataset:
+\begin{itemize}
+\item \emph{Long datasets: almost nothing, in both models.} The collectives are at most 4\% of an iteration: the rest is almost all computation.
+\item \emph{Small tables: a lot.} There is little computation and the communication dominates. On 32 cores, Optimization~2 diagonal is 2.0--3.0 times faster than \vbase{} diagonal on the real datasets with at most 70\,000 rows (\texttt{gene\_rnaseq} excluded). In the full model the gain is clear only on the two tables with fewer than 300 rows.
+\end{itemize}
+\item \emph{With threads the division matters.} With the same number of cores, it is possible to use many ranks with one thread each, or fewer ranks with more threads. The effect depends on the version (the values on the ranks are medians):
+\begin{itemize}
+\item \emph{\vbase{} and Optimization~2: one thread per rank is better.} With 4 threads per rank they are slower. Moreover, with 2 or 4 threads per rank, some ranks finish after the others:
+\begin{itemize}
+\item \emph{diagonal versions}: up to 1.85 times slower on one node and 2.0 on 4 nodes; the slowest rank computes up to 12\% more than the average;
+\item \emph{full versions}: up to 1.9 times slower on one node and 4.0 on 4 nodes; the slowest rank computes up to 19\% more than the average.
+\end{itemize}
+\item \emph{Optimization~1: every division works well.} With 1, 2 or 4 threads per rank the time is almost the same, and the ranks finish almost together:
+\begin{itemize}
+\item \emph{Optimization~1 diagonal}: the time changes by at most 8\%; the slowest rank computes at most 2.5\% more than the average;
+\item \emph{Optimization~1 full}: the time changes by at most 8\%; the slowest rank computes at most 1.3\% more than the average.
+\end{itemize}
+\end{itemize}
 \end{itemize}
 
 \subsection{Future Work}
 \begin{itemize}
-\item \emph{Combine the two optimizations.} In this work the two optimizations were kept separate in order to measure the effect of each. The next step is a single program that does the fast computation of Optimization~1 and uses a single collective per iteration, like Optimization~2 and see how the algorithm behaves.
+\item \emph{Combine the two optimizations.} In this work the two optimizations were kept separate in order to measure the effect of each. The next step is a single program that does the fast computation of Optimization~1 and uses a single collective per iteration, like Optimization~2.
 \item \emph{Choose model and version automatically.} A script would read the dataset before running EM, and look at:
 \begin{itemize}
 \item its size ($N$ and $D$);
 \item the memory that the full model would need ($KD^2$ values per rank and per thread);
 \item how the variables are distributed (correlations, skewness).
 \end{itemize}
-From these data it would propose the model: the full one only if the variables are correlated and $KD^2$ fits in memory, with the choice confirmed by the BIC on a sample of the rows, as in Figure~\ref{fig:c6}. It would also propose the version and the layout, based on the measurements of this report: \vseq{} for the small tables, and Optimization~1 on several nodes for the large ones.
+From these data it would propose the model: the full one only if the variables are correlated and $KD^2$ fits in memory, with the choice confirmed by the BIC (as in Figure~\ref{fig:c6}), computed on a sample of the rows. It would also propose the version and the layout, based on the measurements of this report: \vseq{} for the small tables, and Optimization~1 on several nodes for the large ones.
 \item \emph{Make the full model possible with many variables.} On \texttt{gene\_rnaseq} ($D=20\,264$, $K=5$) the full model cannot be run, for two reasons:
 \begin{itemize}
-\item \emph{memory}: every rank keeps all the covariance matrices, and every thread has its own copy of the sums, $KD^2$ values each. A single copy takes about 16~GB, while every job requests 8~GB per node;
-\item \emph{time}: a job can last at most 6 hours. The Cholesky factorizations alone cost about $7\cdot10^{12}$ operations per iteration: even at the maximum speed of one core (9.2~GFLOP/s) this is more than 12 minutes per iteration, that is, more than 40 hours for 200 iterations.
+\item \emph{memory}: every rank keeps all the covariance matrices, and every thread has its own copy of the sums, $KD^2$ values each. A single copy takes about 16~GB, and all the copies together from 180 to 520~GB per node, while the smallest nodes have 256~GB;
+\item \emph{time}: a job can last at most 6 hours. The Cholesky factorizations alone cost $KD^3/3\approx 1.4\cdot10^{13}$~FLOP per iteration. On one core, even at its SSE2 peak (9.2~GFLOP/s), this is about 25 minutes per iteration, that is, more than 80 hours for 200 iterations. Even with one core per cluster, as in Optimization~1, it would be about 17 hours.
 \end{itemize}
 A single copy of the sums per rank, shared by the threads, could be used, and the covariance matrices, and therefore also the factorizations, could be divided among the ranks.
 \item \emph{Divide the rows according to the speed of the ranks.} Instead of giving every rank the same number of rows, a slower rank would receive fewer, and the others would wait less at the collectives.
-\item \emph{Use GPUs.} Move the blocked computation of the full model to GPUs, where many rows can be processed at the same time (EM on GPUs: Machlica et al.~\cite{machlica}).
+\item \emph{Use GPUs.} Move the blocked computation of the full model to GPUs, where many rows can be processed at the same time (Machlica et al.~\cite{machlica} already did it for the diagonal model).
 \item \emph{More nodes and larger data.} Scale to more nodes and use larger real datasets.
 \end{itemize}
