@@ -209,7 +209,7 @@ In the figure, FLOP, bytes and times are those of the whole run, that is, summed
 \text{speedup:}&\quad S(C)=\frac{t_{\mathrm{it}}\text{ of \vseq{}}}{t_{\mathrm{it}}(C)\text{ of the version}}\label{eq:speedup}\\
 \text{efficiency:}&\quad E(C)=\frac{S(C)}{C}\label{eq:efficiency}
 \end{align}
-For example, on \texttt{synth\_overlap\_p16} one iteration takes 927.4~ms in \vseq{} and 34.3~ms in \vbase{} on 32 cores: $S(32)=927.4/34.3\approx 27$ and $E(32)=27/32\approx 0.85$.
+For example, on \texttt{synth\_overlap\_p16} one iteration takes 927.4~ms in \vseq{} and 34.3~ms in \vbase{} on 32 cores: $S(32)=927.4/34.3\approx 27$ and $E(32)=27.1/32\approx 0.85$.
 \item \emph{Dashed line.} It is the ideal case: speedup equal to $C$, efficiency equal to 1.
 \item \emph{On one node.} The versions are close to the ideal case: on 8 cores the speedup goes from 6.8 to 7.7.
 \item \emph{On 2 and 4 nodes.} The versions keep scaling: on 32 cores the speedup goes from 26.6 to 29.2, that is, an efficiency from 0.83 to 0.91.
