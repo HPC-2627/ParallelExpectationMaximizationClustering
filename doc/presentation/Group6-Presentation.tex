@@ -25,6 +25,7 @@
 \renewcommand{\familydefault}{\sfdefault}
 \setbeamerfont{title}{family=\sffamily}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{adjustbox}
 \usepackage[ruled,vlined]{algorithm2e}
 \usepackage{tikz}
@@ -1303,6 +1304,71 @@ $\pi,\mu,\Sigma$ & 480 & $t$ & write & 436 & $t+1$ & read & yes & flow & not rem
 
 \smallskip
 {\scriptsize The loops are those of \vbase{} (previous full table); only the reduction between the ranks changes.}
+\end{frame}
+
+% Formulas of the performance chapter of the report (Section IV), one table per slide: quantity and formula
+\newcommand{\formulatable}[1]{{\centering\small\renewcommand{\arraystretch}{1.1}%
+\begin{tabular}{@{}>{\raggedright\arraybackslash}m{4.6cm}>{\raggedright\arraybackslash}m{7.4cm}@{}}
+\toprule
+\textbf{Quantity} & \textbf{Formula} \\
+\midrule
+#1
+\bottomrule
+\end{tabular}\par}}
+\newcommand{\ds}{\displaystyle}
+
+\begin{frame}{Backup: formulas --- time, speedup, efficiency}
+\formulatable{%
+Time per iteration & $\ds t_{\mathrm{it}}=\frac{t_E+t_M+t_{\mathrm{comm}}}{\text{iterations}}$ \\ \addlinespace[4pt]
+Speedup & $\ds S(C)=\frac{t_{\mathrm{it}}\text{ of \vseq{}}}{t_{\mathrm{it}}(C)\text{ of the version}}$ \\ \addlinespace[4pt]
+Efficiency & $\ds E(C)=\frac{S(C)}{C}$ \\ \addlinespace[4pt]
+Ideal time & $\ds t_{\mathrm{ideal}}(C)=\frac{t_{\mathrm{it}}\text{ of \vseq{}}}{C}$ \\ \addlinespace[4pt]
+Gain of a doubling & $\ds g(C)=\frac{t_{\mathrm{it}}(C)}{t_{\mathrm{it}}(2C)}$ \\ \addlinespace[4pt]
+Weak scaling & $\ds E_w(C)=\frac{t_{\mathrm{it}}(1\text{ core},\,N_0\text{ rows})}{t_{\mathrm{it}}(C\text{ cores},\,N_0\cdot C\text{ rows})}$ \\ 
+}
+\takeaway{$C$ = number of cores, \; $N_0=250\,000$ rows.}
+\end{frame}
+
+\begin{frame}{Backup: formulas --- gain, time breakdown, communication}
+\formulatable{%
+Time ratio and gain & $\ds R=\frac{t_{\mathrm{it}}\text{ of the optimization}}{t_{\mathrm{it}}\text{ of \vbase{}}},\;\; G=\frac{1}{R}$ \\ \addlinespace[5pt]
+Duration of the run & $\ds t_{\mathrm{tot}}=t_E+t_M+t_{\mathrm{comm}}+t_{\mathrm{read}}$ \\ \addlinespace[5pt]
+Share of a phase & $\ds \text{share}=\frac{t_{\mathrm{phase}}}{t_{\mathrm{tot}}}\cdot100\,\%$ \\ \addlinespace[5pt]
+Wait & $\ds \text{wait}=\frac{\max_p t_p-\min_p t_p}{\text{iterations}}$ \\ \addlinespace[5pt]
+Collectives & $\ds \text{coll.}=\frac{t_{\mathrm{comm}}}{\text{iterations}}-\text{wait}$ \\ \addlinespace[2pt]
+}
+\takeaway{$t_p=t_E+t_M$ of rank $p$.}
+\end{frame}
+
+\begin{frame}{Backup: formulas --- imbalance, splits, expected time with $K$ and $D$}
+\formulatable{%
+Average and slowest rank & $\ds t_{\mathrm{avg}}=\frac1P\sum_p t_p\,,\quad t_{\mathrm{max}}=\max_p t_p$ \\ \addlinespace[5pt]
+Imbalance & $\ds I=(t_{\mathrm{max}}/t_{\mathrm{avg}}-1)\cdot100\,\%$ \\ \addlinespace[5pt]
+Extra time of a split & $\ds \Delta=(t_{\mathrm{it}}/t_{\mathrm{it}}\text{ of the fastest}-1)\cdot100\,\%$ \\ \addlinespace[5pt]
+Expected time with $K$ & $\ds t_{\mathrm{ref}}(K)=t_{\mathrm{it}}(K_0)\cdot K/K_0$ \\ \addlinespace[5pt]
+Expected time with $D$ & $t_{\mathrm{ref}}(D)=t_{\mathrm{it}}(D_0)\cdot D/D_0$ \,(diagonal)\newline $t_{\mathrm{ref}}(D)=t_{\mathrm{it}}(D_0)\cdot(D/D_0)^2$ \,(full) \\ \addlinespace[2pt]
+}
+\takeaway{$t_p=t_E+t_M$ of rank $p$, \; $P$ = number of ranks, \; $K_0=2$, \; $D_0=5$.}
+\end{frame}
+
+\begin{frame}{Backup: formulas --- roofline}
+\centering\small\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Per iteration} & \textbf{E-step} & \textbf{M-step} & \textbf{Total} \\
+\midrule
+FLOP, diagonal & $N[K(3D+7)+2]$ & $NK(4D+1)$ & $N[K(7D+8)+2]$ \\
+FLOP, full & $N[K(D^2+3D+7)+2]$ & $NK(D^2+3D+1)$ & $N[K(2D^2+6D+8)+2]$ \\
+\midrule
+Bytes, baseline and \opttwo{} & $8ND+8NK$ & $8ND+8NK$ & $16N(D+K)$ \\
+Bytes, \optone{} & \multicolumn{2}{l}{$8ND$ (one pass for both steps)} & $8ND$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{8pt}
+\boxrowII
+{\infobox{Horizontal axis: arithmetic intensity}{$\ds \text{FLOP per byte}=\frac{\text{FLOP}}{\text{bytes}}$}}
+{\infobox{Vertical axis: performance}{$\ds \text{GFLOP/s}=\frac{\text{FLOP}}{(t_E+t_M)\cdot10^9}$}}
 \end{frame}
 
 \begin{frame}{Backup: why false sharing in \vbase{}?}
