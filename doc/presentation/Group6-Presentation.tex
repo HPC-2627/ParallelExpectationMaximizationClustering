@@ -459,7 +459,7 @@ full: \textbf{serial} Cholesky}}
 \vspace{2pt}
 {\scriptsize Substitution and Cholesky sit inside \emph{one} iteration of the parallel loop $\Rightarrow$ not loop-carried for it.}
 
-\takeaway{No unhandled dependence: a race would give large random differences, we see $<10^{-8}$.}
+\takeaway{No unhandled dependence: a race would give large differences; measured: $<10^{-8}$.}
 \end{frame}
 
 % =====================================================================
@@ -534,7 +534,7 @@ full: \textbf{serial} Cholesky}}
 \begin{column}{0.49\textwidth}
 \centering\small\textbf{Choice of $K$} (BIC, AIC)\\[2pt]
 \parbox[c][0.52\textheight][c]{\textwidth}{\centering \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{../../results/plots/cluster/C2-choose-k.pdf}}
-\infobox[good]{\texttt{synth\_clean}: true $K=4$ found}{real data: minimum at the largest $K$\\ $\Rightarrow$ we use $K$ = true classes}
+\infobox[good]{\texttt{synth\_clean}: true $K=4$ found}{real data: minimum at the largest $K$\\ $\Rightarrow$ the runs use $K$ = true classes}
 \end{column}
 \begin{column}{0.49\textwidth}
 \centering\small\textbf{Diagonal or full?} BIC(full) $-$ BIC(diag)\\[2pt]
@@ -565,27 +565,27 @@ full: \textbf{serial} Cholesky}}
 % ---- Context: cost of one iteration
 \begin{frame}{Cost as $K$ and $D$ grow}
 \pairplot{P1-sweep-diagonal}{P1-sweep-full}
-{\infobox{$K\times2$ $\Rightarrow$ time $\times$1.9--2.0}{$D\times10$ $\Rightarrow$ only $\times3$ (exp, log do not depend on $D$)}}
-{\infobox{$K\times2$ $\Rightarrow$ time $\times$1.9--2.0}{$D$: 5 $\to$ 50 $\Rightarrow$ $\times19$, towards $D^2$}}
+{\infobox{Large $K$: $K\times2$ $\Rightarrow$ time $\times$1.9--2.0}{$D\times10$ $\Rightarrow$ only $\times3$ (exp, log do not depend on $D$)}}
+{\infobox{$K\ge4$: $K\times2$ $\Rightarrow$ time $\times$1.9--2.0}{$D$: 5 $\to$ 50 $\Rightarrow$ $\times19$, towards $D^2$}}
 \end{frame}
 
 % ---- Does it scale?
 \begin{frame}{Strong scaling}
 \pairplot{P4-strong-diagonal}{P4-strong-full}
 {\infobox[good]{Near-ideal, three versions alike}{cores $\times2$ $\Rightarrow$ time $\div$1.8--2.05}}
-{\infobox[good]{\optone{} $\approx$ 2$\times$ faster}{than the baseline at every core count}}
+{\infobox[good]{\optone{} $\approx$ 2$\times$ faster}{than the baseline on the synthetic files (\texttt{brainweb}: 1.1$\times$)}}
 \end{frame}
 
 \begin{frame}{Speedup over \vseq{}}
 \pairplot{P2-speedup-diagonal}{P2-speedup-full}
 {\infobox[good]{32 cores: 26.6--29.2$\times$}{efficiency 0.83--0.91, all three versions}}
-{\infobox[good]{\optone{}: $\approx$50$\times$}{baseline, \opttwo{}: 24--25$\times$}}
+{\infobox[good]{\optone{}: $\approx$50$\times$ synthetic, 27$\times$ \texttt{brainweb}}{baseline, \opttwo{}: 24--25$\times$}}
 \end{frame}
 
 \begin{frame}{Parallel efficiency}
 \pairplot{P3-efficiency-diagonal}{P3-efficiency-full}
 {\infobox{Efficiency = speedup / cores}{against \vseq{} of the same model}}
-{\infobox[good]{8 $\to$ 16 cores (1 $\to$ 2 nodes)}{costs like any other doubling}}
+{\infobox[good]{8 $\to$ 16 cores (1 $\to$ 2 nodes)}{time $\div$1.9--2.0, like the other doublings}}
 \end{frame}
 
 \begin{frame}{Weak scaling (250\,000 rows per core)}
@@ -596,27 +596,27 @@ full: \textbf{serial} Cholesky}}
 
 \begin{frame}{Speedup and number of rows}
 \pairplot{P12-size-diagonal}{P12-size-full}
-{\infobox{$\ge10^6$ rows: 25--29$\times$ on 32 cores}{$<300$ rows: one node is better}}
-{\infobox{$\ge10^6$ rows: 24--26.5$\times$ on 32 cores}{\optone{}: up to 62$\times$}}
+{\infobox{$\ge10^6$ rows: 25--29$\times$ on 32 cores}{$<300$ rows: 2.3--3.7$\times$ on one node, slower on 4}}
+{\infobox{$\ge10^6$ rows: 24--26.5$\times$ (baseline, \opttwo{})}{\optone{}: up to 62$\times$ (\texttt{brainweb}: 27$\times$)}}
 \end{frame}
 
 % ---- Why the optimizations behave as they do
-\begin{frame}{Gain of the optimizations (time / baseline)}
+\begin{frame}{Gain of the optimizations (time / baseline, 32 cores)}
 \pairplot{P9-opt-gain-diagonal}{P9-opt-gain-full}
 {\infobox{Almost no gain}{\optone{} 0.97--0.99, \opttwo{} 0.97--1.05}}
-{\infobox[good]{\optone{}: 0.48--0.51 ($\approx$2$\times$)}{\opttwo{}: 0.98--1.02}}
+{\infobox[good]{\optone{}: 0.48--0.51 ($\approx$2$\times$) on synthetic}{\texttt{brainweb}: 0.88 \quad \opttwo{}: 0.98--1.02}}
 \end{frame}
 
 \begin{frame}{Where the time goes}
 \pairplot{P8-breakdown-diagonal}{P8-breakdown-full}
-{\infobox{$t_{\mathrm{comm}}$ $\le$ 11\%}{M-step $\approx$ a quarter of the run}}
-{\infobox{$t_{\mathrm{comm}} < 2\%$}{the computation is the part to reduce}}
+{\infobox{$t_{\mathrm{comm}}$ $\le$ 11\%}{baseline, \opttwo{}: M-step 12--25\% of the run}}
+{\infobox{$t_{\mathrm{comm}} < 2\%$ (\texttt{brainweb}: $\le$ 11\%)}{the computation is the part to reduce}}
 \end{frame}
 
 \begin{frame}{Roofline (one node, 8 cores)}
 \pairplot{P10-roofline-diagonal}{P10-roofline-full}
-{\infobox{All versions $\approx$ 23 GFLOP/s}{\optone{} raises the intensity, not the speed}}
-{\infobox[good]{\optone{}: 48--49 GFLOP/s}{2$\times$ the baseline, compute-bound}}
+{\infobox{Synthetic: all versions $\approx$ 23 GFLOP/s}{\optone{} raises the intensity, not the speed}}
+{\infobox[good]{Synthetic: \optone{} 48--49 GFLOP/s}{2$\times$ the baseline, compute-bound}}
 \end{frame}
 
 \begin{frame}{Communication: wait vs collectives}
@@ -636,24 +636,24 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 
 \vspace{6pt}
 \boxrowII
-{\infobox[good]{\opttwo{} works}{fastest collectives\\ but they are $\le$ 4\% of an iteration}}
+{\infobox[good]{\opttwo{} works}{fastest collectives\\ but they are $\le$ 4\% of an iteration (long datasets)}}
 {\infobox[bad]{The wait dominates}{more threads per rank: up to $\approx$110 ms\\ vs $<$ 7 ms for the collectives}}
 \end{frame}
 
 % ---- How to configure a run
-\begin{frame}{Ranks $\times$ threads on one node}
+\begin{frame}{Ranks $\times$ threads on one node (\texttt{opt2})}
 \pairplot{P7-ranks-threads-diagonal}{P7-ranks-threads-full}
 {\infobox{Best: 8 ranks $\times$ 1 thread}{other splits 35--72\% slower}}
 {\infobox{Best: 8 ranks $\times$ 1 thread}{other splits 10.5--35\% slower}}
 \end{frame}
 
-\begin{frame}{Load imbalance (slowest rank vs average)}
+\begin{frame}{Load imbalance (\texttt{opt2}, slowest rank vs average)}
 \pairplot{P11-imbalance-diagonal}{P11-imbalance-full}
 {\infobox[bad]{2--4 threads per rank: 6--26\%}{1 thread per rank: $\le$ 1.3\%}}
 {\infobox{2--4 threads per rank: up to 8.9\%}{1 thread per rank: $\le$ 0.2\%}}
 \end{frame}
 
-\begin{frame}{The four PBS placements}
+\begin{frame}{The four PBS placements (\texttt{opt2})}
 \pairplot{P6-placement-diagonal}{P6-placement-full}
 {\infobox[bad]{Shared \texttt{scatter}: slowest}{1.7--3.7$\times$ the others}}
 {\infobox[bad]{Shared \texttt{scatter}: 2.4--2.8$\times$ slower}{spread 22\% vs 2.4\% with \texttt{excl}}}
@@ -664,33 +664,30 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 
 \begin{frame}{Discussion}
 \centering
-% Four findings as a staircase, read top-left to bottom-right
+% Four findings, one per row: key number on the left, what it means on the right
 \begin{tikzpicture}[
-  card/.style={draw=accent,fill=accent!8,rounded corners=3pt,line width=0.6pt,text width=4.2cm,minimum height=1.45cm,
-               align=flush center,font=\scriptsize,inner sep=4pt,execute at begin node={\hyphenpenalty=10000}},
-  ok/.style={card,draw=good,fill=good!12},
-  ko/.style={card,draw=bad!70,fill=bad!6}]
-  \node[card] (sz) at (-4.75,2.55) {{\footnotesize\textbf{Size decides}}\\[3pt]
-     work per iteration matters most\\
-     small tables: sequential is enough\\
-     large data: up to \textbf{29$\times$} / \textbf{52$\times$}};
-  \node[ok] (cp) at (-1.6,0.85) {{\footnotesize\textbf{Computation is the bottleneck}}\\[3pt]
-     full: \optone{} $\Rightarrow$ \textbf{2$\times$} useful FLOP/s\\
-     diagonal: \optone{} within 8\%};
-  \node[card] (cm) at (1.6,-0.85) {{\footnotesize\textbf{Communication is not}}\\[3pt]
-     \opttwo{} cuts most collective cost\\
-     collectives: $\le$ 4\% of an iteration};
-  \node[ko] (th) at (4.75,-2.55) {{\footnotesize\textbf{Threads need care}}\\[3pt]
-     1 thread per rank is fastest\\
-     threads: false sharing $\Rightarrow$ imbalance};
-  % arrow: computation -> communication
-  \draw[-{Latex[length=2.5mm]},line width=1.2pt,accentdark] (cp.east) -| (cm.north);
+  num/.style={font=\LARGE\bfseries,text width=3.3cm,align=flush right,anchor=east,inner sep=0pt},
+  msg/.style={text width=9.2cm,align=flush left,anchor=west,font=\small,inner sep=0pt}]
+  \foreach \y/\c/\n/\t/\a/\b in {
+    2.55/accentdark/{52$\times$}/{Size decides}/%
+      {Large data, 32 cores: up to 29$\times$ (diagonal) and 52$\times$ (full)}/{Small tables: \vseq{} is enough},
+    0.85/good/{2$\times$}/{Computation is the bottleneck}/%
+      {Full: \optone{} doubles the useful FLOP/s (synthetic files)}/{Diagonal: the three versions are almost equal},
+    -0.85/accentdark/{$\le$ 4\%}/{Communication is not}/%
+      {\opttwo{} cuts most of the cost of the collectives}/{but on long datasets they are at most 4\% of an iteration},
+    -2.55/bad/{1 thread}/{Threads need care}/%
+      {Baseline, \opttwo{}: 1 thread per rank is best (likely false sharing)}/{\optone{}: every split is within 8\%}}
+  {
+    \node[num,text=\c] at (-3.55,\y) {\n};
+    \draw[\c,line width=2.2pt] (-3.15,\y-0.62) -- (-3.15,\y+0.62);
+    \node[msg] at (-2.75,\y) {{\normalsize\textbf{\t}}\\[2pt] \a\\ \b};
+  }
 \end{tikzpicture}
 \end{frame}
 
 \begin{frame}{Comparison with related work}
 \centering
-% One row per paper: their result (gray) -> our result in the same conditions (orange) -> verdict
+% One row per paper: their result (gray) -> result of the project in the same conditions (orange) -> verdict
 \begin{tikzpicture}[
   cell/.style={rounded corners=3pt,line width=0.6pt,minimum height=1.05cm,align=flush center,font=\footnotesize,inner sep=3pt,
                execute at begin node={\hyphenpenalty=10000}},
@@ -701,7 +698,7 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
   head/.style={font=\small\bfseries,text=accentdark}]
   \node[head] at (-5.15,2.45) {Paper (setting)};
   \node[head] at (-1.55,2.45) {Theirs};
-  \node[head] at (1.95,2.45)  {Ours, same conditions};
+  \node[head] at (1.95,2.45)  {This project};
   \node[head] at (5.55,2.45)  {Verdict};
   \draw[gray!50] (-6.9,2.1) -- (6.7,2.1);
   \node[paper] (p) at (-5.15,1.45) {\textbf{Sanderson \& Curtin}\\ {\scriptsize OpenMP, diagonal, 16 thr.}};
@@ -709,19 +706,19 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
   \node[ours]   (o) at (1.95,1.45) {baseline 0.39--0.53\\ \textbf{\optone{} 0.91--0.94}};
   \node[verdict,fill=good!15,draw=good] at (5.55,1.45) {\textbf{\optone{} higher}};
   \draw[-{Latex[length=2mm]},line width=0.9pt,gray!80!black] (t) -- (o);
-  \node[paper] (p) at (-5.15,0.15) {\textbf{Lee et al.\ 2016}\\ {\scriptsize 1 thread per cluster, 4 cores}};
-  \node[theirs] (t) at (-1.55,0.15) {2--2.5$\times$};
-  \node[ours]   (o) at (1.95,0.15) {\textbf{2.2--3.8$\times$}\\ beyond $K$ cores};
-  \node[verdict,fill=good!15,draw=good] at (5.55,0.15) {\textbf{higher}};
+  \node[paper] (p) at (-5.15,0.15) {\textbf{Lee et al.\ 2016}\\ {\scriptsize OpenMP, full, 4 cores}};
+  \node[theirs] (t) at (-1.55,0.15) {1.4--2.5$\times$};
+  \node[ours]   (o) at (1.95,0.15) {base, \opttwo{} 2.3--3.7$\times$\\ \textbf{\optone{} 3.6--3.8$\times$}};
+  \node[verdict,fill=good!15,draw=good] at (5.55,0.15) {\textbf{\optone{} higher}};
   \draw[-{Latex[length=2mm]},line width=0.9pt,gray!80!black] (t) -- (o);
-  \node[paper] (p) at (-5.15,-1.15) {\textbf{Lee et al.\ 2020}\\ {\scriptsize 2--3 machines, 202 rows}};
+  \node[paper] (p) at (-5.15,-1.15) {\textbf{Lee et al.\ 2020}\\ {\scriptsize skew-$t$, 202 rows, 2--3 nodes}};
   \node[theirs] (t) at (-1.55,-1.15) {2--4.5\% gain};
-  \node[ours]   (o) at (1.95,-1.15) {same on small tables\\ \textbf{3.7--4.0$\times$} on 4 nodes};
-  \node[verdict,fill=good!15,draw=good] at (5.55,-1.15) {\textbf{same / higher}};
+  \node[ours]   (o) at (1.95,-1.15) {small data: no gain\\ large, 4 nodes: \textbf{3.7--4.0$\times$}};
+  \node[verdict,fill=good!15,draw=good] at (5.55,-1.15) {\textbf{same on small}};
   \draw[-{Latex[length=2mm]},line width=0.9pt,gray!80!black] (t) -- (o);
-  \node[paper] (p) at (-5.15,-2.45) {\textbf{Kwedlo}\\ {\scriptsize blocked full model, 24 cores}};
-  \node[theirs] (t) at (-1.55,-2.45) {1.75--2.75$\times$\\ over unblocked};
-  \node[ours]   (o) at (1.95,-2.45) {\optone{} full\\ \textbf{2.0--2.1$\times$} over baseline};
+  \node[paper] (p) at (-5.15,-2.45) {\textbf{Kwedlo}\\ {\scriptsize full, blocked, 24 cores}};
+  \node[theirs] (t) at (-1.55,-2.45) {1.75--2.75$\times$\\ over level-2 BLAS};
+  \node[ours]   (o) at (1.95,-2.45) {\optone{} \textbf{2.0--2.1$\times$} over\\ baseline (synthetic)};
   \node[verdict,fill=accent!15,draw=accent] at (5.55,-2.45) {\textbf{in range}};
   \draw[-{Latex[length=2mm]},line width=0.9pt,gray!80!black] (t) -- (o);
 \end{tikzpicture}
@@ -740,8 +737,8 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
   \node[head] at (-6.95,2.45) {Results};
   \node[kpi] at (-5.15,1.45) {{\large\textbf{Correct}}\\[2pt] all 14\,259 runs\\ $\Delta\mathcal{L}<10^{-8}$};
   \node[kpi] at (-1.95,1.45) {{\large\textbf{27--29$\times$}}\\[2pt] diagonal\\ on 32 cores};
-  \node[kpi] at (-5.15,-0.25) {{\large\textbf{$\approx$50$\times$}}\\[2pt] full with \optone{}\\ on 32 cores};
-  \node[kpi] at (-1.95,-0.25) {{\large\textbf{$\ge$ 0.87}}\\[2pt] weak scaling\\ efficiency};
+  \node[kpi] at (-5.15,-0.25) {{\large\textbf{$\approx$50$\times$}}\\[2pt] full, \optone{}, 32 cores\\ synthetic files};
+  \node[kpi] at (-1.95,-0.25) {{\large\textbf{$\ge$ 0.87}}\\[2pt] weak-scaling eff.\\ on 16 cores};
   \node[card,text width=6.0cm,minimum height=1.0cm] at (-3.55,-1.75) {optimizing the \textbf{computation} pays\\ optimizing the \textbf{communication} is marginal here};
   % ---- right: future work, grouped in three themes
   \node[head] at (0.75,2.45) {Future work};
@@ -1314,10 +1311,10 @@ $\pi,\mu,\Sigma$ & 480 & $t$ & write & 436 & $t+1$ & read & yes & flow & not rem
 \item Per-thread buffers of the $K$ log-densities are \emph{slices of one allocated array}.
 \item Each slice is a multiple of 64 bytes long, but \texttt{malloc} does not guarantee that the array starts at the beginning of a 64-byte line $\Rightarrow$ slices may not be aligned to cache lines.
 \item Two neighbouring slices can share one 64-byte line at their boundary: every write of a thread invalidates the line in the cache of the other.
-\item Effect grows with the number of threads per rank $\Rightarrow$ 1 thread per rank is fastest, thread-heavy splits are slow and imbalanced.
+\item The effect should grow with the threads per rank: it likely explains why 1 thread per rank is fastest, and thread-heavy splits are slow and imbalanced (not measured directly).
 \item \optone{} diagonal: buffer is a local array of each thread (own stack). \optone{} full: buffers allocated once, \textbf{64-byte aligned}, every slice a multiple of 64 B.
 \end{itemize}
-\takeaway{Evidence: OpenMP-only (1 rank $\times$ 8 threads) \vbase{} diagonal reaches 3.1--4.2$\times$, \optone{} 7.3--7.5$\times$.}
+\takeaway{Indirect evidence: OpenMP-only (1 rank $\times$ 8 threads) \vbase{} diagonal reaches 3.1--4.2$\times$, \optone{} 7.3--7.5$\times$.}
 \end{frame}
 
 \begin{frame}{Backup: correctness and reproducibility}
@@ -1360,7 +1357,7 @@ $>$ 1 s & 1.7\% (1.0\% one exclusive node, 2.4\% reserved multi-node) \\
 \item $D=20\,264$: one $\Sigma_k$ has $D^2\approx4\cdot10^8$ values $\approx$ 3.3 GB; with $K=5$ $\approx$ 16 GB.
 \item With $L_k$, the sums and one copy of the sums per thread $\Rightarrow$ 180--520 GB of RAM per node; the smallest nodes have 256 GB.
 \item Statistically meaningless anyway: $N=801\ll D$, every $\Sigma_k$ has $\approx2\cdot10^8$ values to estimate from 801 points $\Rightarrow$ singular; Cholesky succeeds only thanks to $\delta$ and the jitter.
-\item Time: the Cholesky factorizations alone are $\approx7\cdot10^{12}$ FLOPs per iteration, $>12$ min per iteration on one core, $>40$ h for 200 iterations (jobs: max 6 h).
+\item Time: the Cholesky factorizations alone are $KD^3/3\approx1.4\cdot10^{13}$ FLOPs per iteration: $\approx25$ min per iteration on one core, $>80$ h for 200 iterations ($\approx17$ h with one core per cluster; jobs: max 6 h).
 \item Diagonal model is fine: second message $\approx$ 1.6 MB (bandwidth-bound, \opttwo{} saves relatively little).
 \end{itemize}
 \end{frame}
