@@ -301,12 +301,12 @@ $D$ ($K=4$)  & \texttt{synth\_sweep\_d005\_p01} & $D=5$  & 10 MB  & $5.0\cdot10^
 
 
 \subsection{Validation of the Clustering}\label{sec:validation}
-This section measures only the correctness of the clustering, not the performance (which are measured in Section~\ref{sec:perf}). It verifies the convergence of the EM algorithm and if it finds the right number of cluters. It also checks which of the two models describes better the data distribution.
+This section measures only the correctness of the clustering, not the performance (which is measured in Section~\ref{sec:perf}). It verifies the convergence of the EM algorithm and whether it finds the right number of clusters. It also checks which of the two models better describes the data distribution.
 \begin{itemize}
 \item \emph{Version.} All the plots are obtained with \vseq{}, in the diagonal and in the full model. Parallel versions give the same result, because they make the same iterations and reach the same $\mathcal{L}$ (Section~\ref{sec:method}).
 \item \emph{Datasets.} Figures~\ref{fig:c1}, \ref{fig:c2}, \ref{fig:c3} and~\ref{fig:c5} use two real datasets (\texttt{cardiotocography} and \texttt{heart\_failure}) and two synthetic ones (\texttt{synth\_clean\_p01} and \texttt{synth\_overlap\_p01}). Figures~\ref{fig:c4-diag} and~\ref{fig:c4-full} use \texttt{cardiotocography} and \texttt{synth\_overlap\_p01}. Figure~\ref{fig:c6} uses all the real datasets except \texttt{gene\_rnaseq}, which runs only with the diagonal model (Section~\ref{sec:dataset}).
 \item \emph{Parameters.} $K$ is equal to the number of true classes, except in the choice of $K$ (Figure~\ref{fig:c2}), where $K$ varies. \texttt{parkinson} has no classes and uses $K=2$ (Section~\ref{sec:dataset}).
-\item \emph{Plots.} They are generated from runs' logs. All the figures are also available in the repository, in \repolink{results/plots/cluster}.
+\item \emph{Plots.} They are generated from the logs of the runs. All the figures are also available in the repository, in \repolink{results/plots/cluster}.
 \end{itemize}
 
 \paragraph{Convergence} (Figure~\ref{fig:c1}).

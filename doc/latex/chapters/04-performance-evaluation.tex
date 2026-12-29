@@ -453,7 +453,7 @@ $I$ is therefore how much longer the slowest rank computes than the average; wit
 \paragraph{Ranks $\times$ threads on one node, diagonal model} (Figure~\ref{fig:p7-diag}).
 \begin{itemize}
 \item \emph{What the figure shows.} The best way to divide the 8 cores of one node between MPI ranks and OpenMP threads. The version is Optimization~2, on the largest synthetic file (\texttt{synth\_overlap\_p16}). The node is reserved (\texttt{pack:excl}).
-\item \emph{How to read it.} Every bar is one division of the cores: from 8 ranks $\times$ 1 thread, on the left, to 1 rank $\times$ 8 threads, on the right. The bar red bordered is the fastest.
+\item \emph{How to read it.} Every bar is one division of the cores: from 8 ranks $\times$ 1 thread, on the left, to 1 rank $\times$ 8 threads, on the right. The bar with the red border is the fastest.
 \item \emph{How the times are computed.} The height of every bar is the time per iteration $t_{\mathrm{it}}$, formula~\eqref{eq:tit}: the time of E-step, M-step and communication, without the reading of the file and the initialization, divided by the number of iterations. All the divisions use the same cores, $P\cdot T=8$. From $t_{\mathrm{it}}$ the following values are obtained:
 \begin{align}
 \text{duration of the run:}&\quad t_{\mathrm{run}}=t_{\mathrm{it}}\cdot\text{iterations}\label{eq:trun}\\

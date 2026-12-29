@@ -919,7 +919,7 @@ $\pi_k\leftarrow 1/K$; $\sigma^2_{kd}\leftarrow 1$; $\mathcal{L}_{\mathrm{prev}}
 read $X_p$ and initialize as in Algorithm~\ref{alg:base-diag} ($\Sigma_k\leftarrow I$)\;
 \For{$t\leftarrow 1$ \KwTo $T_{\max}$}{
   \tcp{E-step}
-  Cholesky of the $K$ matrices $\Sigma_k$ and $c_k$ \tcp*{master thread, on every rank: $KD^3/6$, does not scale with $N$ or $P$}
+  Cholesky of the $K$ matrices $\Sigma_k$ and $c_k$ \tcp*{master thread, on every rank: $KD^3/3$, does not scale with $N$ or $P$}
   $\ell\leftarrow 0$\;
   \texttt{\#pragma omp parallel for schedule(static) reduction(+:$\ell$)}\;
   \For{$i\in X_p$}{
