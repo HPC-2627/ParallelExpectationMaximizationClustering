@@ -622,14 +622,14 @@ full: \textbf{serial} Cholesky}}
 
 \begin{frame}{Communication: wait vs collectives}
 \centering
-\infobox{$t_{\mathrm{comm}}$ = \textbf{wait} (slowest $-$ fastest rank) + \textbf{collectives}}{per iteration, 32 cores (4 nodes, \texttt{scatter:excl}), medians}
+\infobox{$t_{\mathrm{comm}}$ = \textbf{wait} (slowest $-$ fastest rank) + \textbf{collectives} (upper estimate)}{per iteration, 32 cores (4 nodes, \texttt{scatter:excl}), medians}
 \small
 \begin{tabular}{llccc}
 \toprule
 Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 \midrule
-2 ranks $\times$ 4 threads & diagonal & 0.60 ms & 0.33 ms & \textcolor{good}{\textbf{0.08 ms}} \\
-                          & full     & 6.5 ms  & 0.58 ms & \textcolor{good}{\textbf{0.50 ms}} \\
+2 ranks $\times$ 4 threads & diagonal & 0.60 ms & 0.33 ms & 0.08 ms \\
+                          & full     & 6.5 ms  & 0.58 ms & 0.50 ms \\
 8 ranks $\times$ 1 thread & diagonal & 0.62 ms & 0.38 ms & 0.38 ms \\
                           & full     & 1.57 ms & 0.62 ms & 0.77 ms \\
 \bottomrule
@@ -637,7 +637,7 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 
 \vspace{6pt}
 \boxrowII
-{\infobox[good]{\opttwo{} works}{fastest collectives\\ but they are $\le$ 4\% of an iteration (long datasets)}}
+{\infobox{Not only an effect of \opttwo{}}{\optone{} drops too, with the baseline's calls\\ $\le$ 4\% of an iteration (long datasets)}}
 {\infobox[bad]{The wait dominates}{more threads per rank: up to $\approx$110 ms\\ vs $<$ 7 ms for the collectives}}
 \end{frame}
 
@@ -675,7 +675,7 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
     0.85/good/{2$\times$}/{Computation is the bottleneck}/%
       {Full: \optone{} doubles the useful FLOP/s (synthetic files)}/{Diagonal: the three versions are almost equal},
     -0.85/accentdark/{$\le$ 4\%}/{Communication is not}/%
-      {\opttwo{} cuts most of the cost of the collectives}/{but on long datasets they are at most 4\% of an iteration},
+      {\opttwo{} helps on small tables (diagonal: 1.3--3.4$\times$, same split)}/{On long datasets the collectives are at most 4\% of an iteration},
     -2.55/bad/{1 thread}/{Threads need care}/%
       {Baseline, \opttwo{}: 1 thread per rank is best (likely false sharing)}/{\optone{}: every split is within 8\%}}
   {
