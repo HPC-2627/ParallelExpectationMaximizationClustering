@@ -23,7 +23,7 @@ The iterations are compute-bound (Section~\ref{sec:breakdown}). This is why the 
 \end{itemize}
 \item \emph{\texttt{brainweb}.} Optimization~1 gains little, because with a single variable ($D=1$) the blocks are of little use. On one core it is 1.05 times faster than \vseq{}; with the same number of cores it is about 1.1 times faster than \vbase{}; on 32 cores the speedup is 27.
 \end{itemize}
-\item \emph{The threads, in both models.} Optimization~1 has no false sharing and uses a single parallel region per iteration. This is why its time changes by at most 8\% between the rank $\times$ thread divisions, and its ranks are balanced with every division (Section~\ref{sec:disc-split}).
+\item \emph{The threads, in both models.} Optimization~1 has no false sharing and uses a single parallel region per iteration. This could explain why its time changes by at most 8\% between the rank $\times$ thread divisions, and its ranks are balanced with every division (Section~\ref{sec:disc-split}).
 \end{itemize}
 
 \subsection{Optimization~2: What the Saved Communication Is Worth}\label{sec:disc-opt2}
@@ -42,7 +42,7 @@ The iterations are compute-bound (Section~\ref{sec:breakdown}). This is why the 
 \item \emph{full model}: 1.3 to 1.9 times on one node, 1.4 to 4.0 times on 4 nodes.
 \end{itemize}
 The only exception is Optimization~2 diagonal on \texttt{brainweb}, on 8 cores: 2 ranks $\times$ 4 threads is 5\% faster.
-\item \emph{Why the threads slow down.} In \vbase{} and Optimization~2 the threads write into nearby buffers: most likely they disturb each other (false sharing), but this effect was not measured directly. In the full model, moreover, the Cholesky factorizations are done by a single thread, while the others wait (Section~\ref{sec:design}). Optimization~1 has neither problem: in both models its time changes by at most 8\% between the divisions.
+\item \emph{Why the threads slow down.} In \vbase{} and Optimization~2 the threads write into nearby buffers: a possible cause is false sharing, which was not measured. It cannot explain \texttt{synth\_rare} in the full model, where the slices never share a line. The serial Cholesky factorization are negligible there too, so in that case the cause was not identified (Section~\ref{sec:design}). Optimization~1 has neither problem: in both models its time changes by at most 8\% between the divisions.
 \item \emph{The network.} Up to 8 cores a single node is used; with 16 and 32 cores the nodes are 2 and 4, and the ranks must communicate through the network. If the network were a problem, from 8 cores on doubling the cores would help less. This does not happen (Figures~\ref{fig:p2-diag} and~\ref{fig:p2-full}, where every version uses its fastest division):
 \begin{itemize}
 \item inside one node, from 1 to 8 cores, every doubling of the cores divides the time by 1.8--2.05;
@@ -70,7 +70,7 @@ The ideal is 2. Up to 4 nodes, therefore, the network does not slow down the sca
 \item \emph{What they obtain.} In the diagonal model, about $10\times$ over one thread, that is, an efficiency of about 0.63. They attribute the loss to the costs of OpenMP and of the reduction, and to the contention on memory.
 \item \emph{What the project obtains.} Diagonal model, OpenMP only on one node (1 rank $\times$ 8 threads), every version against its own run on one core:
 \begin{itemize}
-\item \vbase{} diagonal: 3.1--4.2$\times$, that is, an efficiency of 0.39--0.53. The main cause of the loss is most likely the false sharing of the per-thread buffers;
+\item \vbase{} diagonal: 3.1--4.2$\times$, that is, an efficiency of 0.39--0.53. The main cause of the loss can be the false sharing of the per-thread buffers;
 \item Optimization~1 diagonal, which removes the false sharing: 7.3--7.5$\times$, that is, an efficiency of 0.91--0.94.
 \end{itemize}
 \item \emph{Who does better, in the diagonal model.} Their code is more efficient than \vbase{} (0.63 against 0.39--0.53), even though it uses twice the threads on two sockets. Optimization~1, instead, is more efficient than their code (0.91--0.94 against 0.63). Note, however, that their measurement also includes the initial $k$-means.
