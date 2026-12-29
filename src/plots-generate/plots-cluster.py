@@ -687,10 +687,10 @@ def c6_model_choice(ctx, models=None):
     is enough. The bar takes the color of the model that wins.
     Two cases are NOT a comparison of the models and are marked:
       - D = 1: with one variable the two models are the same model (same parameters), the
-        difference only says that the two runs stopped in different points (gray bar);
+        updates use different regularization and both runs hit the limit (gray bar);
       - log-likelihood of full < diagonal: full contains diagonal (a full matrix with zero
         covariances), so at the best solution its log-likelihood cannot be lower; a lower value
-        means a worse local optimum of EM (one start per run), not a worse model (hatched bar)."""
+        can indicate a poorer local optimum with one start (hatched bar)."""
     rows = []  # (dataset, D, BIC difference, kind)
     for ds in REAL:
         runs = true_k_runs(ctx, ds)
@@ -724,12 +724,12 @@ def c6_model_choice(ctx, models=None):
            "diagonal covariance is enough (BIC difference > 0)"]
     if "local" in kinds:
         h.append(plt.Rectangle((0, 0), 1, 1, fc="white", ec=TEXT, lw=0.5, hatch="////"))
-        lab.append("† log-likelihood of full < diagonal: a worse local optimum of EM, not a worse model")
+        lab.append("† Lower full log-likelihood may reflect a poorer local optimum")
     if "same" in kinds:
         h.append(plt.Rectangle((0, 0), 1, 1, fc=MISSING, ec=TEXT, lw=0.5, alpha=0.75))
-        lab.append("‡ D = 1: the two models are the same, the difference is only between two runs")
+        lab.append("‡ Same model at D = 1, different regularization, both runs hit the iteration limit")
     top_legend(fig, h, lab, ncol=1)
-    title(fig, "Diagonal or full covariance? BIC difference at the true K, per real dataset")
+    title(fig, "Diagonal or full covariance? BIC difference at the selected K, per real dataset")
     save(fig, ctx.out, "C6-bic-full-vs-diagonal", ctx.fmts)
 
 

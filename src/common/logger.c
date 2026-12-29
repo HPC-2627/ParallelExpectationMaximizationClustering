@@ -122,6 +122,7 @@ int log_run(const char *path, const RunStats *s)
     fprintf(f, "t_comm         : %.9g\n", s->t_comm);
     fprintf(f, "t_warmup       : %.9g\n", s->t_warmup);
     /* Analytic work (perfmodel.h) and per-rank compute times: "n/a" when not provided */
+    fprintf(f, "flops_model    : 2\n");
     if (s->flops > 0)
         fprintf(f, "flops          : %.9g\n", s->flops);
     else

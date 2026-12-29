@@ -282,7 +282,7 @@ Parameters per cluster & $\mu_k,\sigma_k^2$ \; ($2D$) & $\mu_k,\Sigma_k$ \; ($D+
 Log-density & $-\tfrac12\sum_d[\ln 2\pi\sigma_{kd}^2+(x_d-\mu_{kd})^2/\sigma_{kd}^2]$ & $-\tfrac12[D\ln2\pi+\ln\det\Sigma_k+\|L_k^{-1}(x-\mu_k)\|^2]$ \\
 Covariance update & $\sigma^2_{kd}=\tfrac1{N_k}\sum_i r_{ik}x_{id}^2-\mu_{kd}^2$ & $\Sigma_k=\tfrac1{N_k}\sum_i r_{ik}x_ix_i^\top-\mu_k\mu_k^\top$ \\
 Safeguard & $\sigma^2_{kd}\ge\delta$ & $\delta$ on the diagonal of $\Sigma_k$ \\
-FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
+FLOPs per iteration (leading term) & $8NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
 \bottomrule
 \end{tabular}}}
 \end{frame}
@@ -295,7 +295,7 @@ FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
 \centering
 % only the versions table, rows spaced out to fill the slide
 {\renewcommand{\arraystretch}{1.6}%
-\begin{tabular}{lp{0.70\textwidth}}
+\begin{tabular}{lp{0.698\textwidth}}
 \toprule
 \textbf{Version} & \textbf{What it is} \\
 \midrule
@@ -462,10 +462,10 @@ full: \textbf{serial} Cholesky}}
   \node[ko] at (4.65,-2.3)  {\textbf{Cholesky}\\[2pt] element $(i,j)$ needs\\ the earlier ones};
 \end{tikzpicture}
 
-\vspace{2pt}
+\vspace{1pt}
 {\scriptsize Substitution and Cholesky sit inside \emph{one} iteration of the parallel loop $\Rightarrow$ not loop-carried for it.}
 
-\takeaway{No unhandled dependence: a race would give large differences; measured: $<10^{-8}$.}
+\takeaway{All identified dependences handled $\cdot$ relative error in $\mathcal{L}$ below $10^{-8}$}
 \end{frame}
 
 % =====================================================================
@@ -483,18 +483,18 @@ full: \textbf{serial} Cholesky}}
      GCC 12.3 \texttt{-O3}, Open MPI 4.1.5};
   \node[card] (m) at (3.55,1.2)   {\textbf{Metric: time per iteration}\\[3pt]
      $t_{\mathrm{it}}=\dfrac{t_E+t_M+t_{\mathrm{comm}}}{\text{iterations}}$\\[3pt]
-     max over ranks};
+     max over ranks per phase};
   \node[card] (r) at (-3.55,-1.2) {\textbf{Repetitions}\\[3pt]
      \textbf{3 runs} per configuration\\
      median, min--max bars\\
      3 warm-up iterations discarded};
-  \node[card] (x) at (3.55,-1.2)  {\textbf{Placement of every plot}\\[3pt]
+  \node[card] (x) at (3.55,-1.2)  {\textbf{Placement for scaling}\\[3pt]
      \texttt{pack:excl}: 1--8 cores (1 node)\\
      \texttt{scatter:excl}: 16, 32 cores (2, 4 nodes)\\[2pt]
      {\scriptsize exclusive nodes; all four placements compared later}};
 \end{tikzpicture}
 
-\takeaway{\textit{All versions: seed 42, $K$ = true classes, same $\varepsilon$, $T_{\max}$, $R=1$.}}
+\takeaway{\textit{Seed 42, $R=1$. $K$ follows class counts except for \texttt{parkinson} ($K=2$) and the $K$ sweep.}}
 \end{frame}
 
 \begin{frame}{Datasets}
@@ -517,7 +517,7 @@ full: \textbf{serial} Cholesky}}
   \node[head] at (-1.85,2.45) {Synthetic (known GMM, seed 42)};
   \node[card,text width=2.5cm,minimum height=2.45cm,anchor=north] at (-0.47,2.15) {\texttt{\textbf{clean}}\\[1pt] {\scriptsize easy $\cdot$ $K{=}4$, $D{=}10$\\ well separated\\ equal weights}\\[4pt] \textcolor{accentdark}{\textbf{Goal}}: \textbf{correctness}\\ {\scriptsize $K$ sweep}};
   \node[card,text width=2.5cm,minimum height=2.45cm,anchor=north] at (2.58,2.15) {\texttt{\textbf{overlap}}\\[1pt] {\scriptsize realistic $\cdot$ $K{=}5$, $D{=}20$\\ overlapping\\ correlated features}\\[4pt] \textcolor{accentdark}{\textbf{Goal}}: \textbf{scaling}\\ {\scriptsize diagonal model}};
-  \node[card,text width=2.5cm,minimum height=2.45cm,anchor=north] at (5.63,2.15) {\texttt{\textbf{rare}}\\[1pt] {\scriptsize hard $\cdot$ $K{=}6$, $D{=}50$\\ one 1\% cluster\\ + outliers}\\[4pt] \textcolor{accentdark}{\textbf{Goal}}: \textbf{scaling}\\ {\scriptsize full model, stability}};
+  \node[card,text width=2.5cm,minimum height=2.45cm,anchor=north] at (5.59,2.15) {\texttt{\textbf{rare}}\\[1pt] {\scriptsize hard $\cdot$ $K{=}6$, $D{=}50$\\ one 1\% cluster\\ + outliers}\\[4pt] \textcolor{accentdark}{\textbf{Goal}}: \textbf{scaling}\\ {\scriptsize full model, stability}};
   \node[card,text width=8.55cm,minimum height=1.6cm] at (2.58,-1.65) {\textbf{Weak scaling}: $N=250\,000\cdot C$, $C\in\{1,2,4,8,16\}$ cores\\[3pt]
      \textbf{Strong scaling}: 2 M and 4 M rows on 1--32 cores\\[3pt]
      \textbf{Sweeps} over $K$ and $D$ ($N{=}250\,000$)};
@@ -545,7 +545,7 @@ full: \textbf{serial} Cholesky}}
 \begin{column}{0.49\textwidth}
 \centering\small\textbf{Diagonal or full?} BIC(full) $-$ BIC(diag)\\[2pt]
 \parbox[c][0.52\textheight][c]{\textwidth}{\centering \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{../../results/plots/cluster/C6-bic-full-vs-diagonal.pdf}}
-\infobox[good]{Full wins on 4 datasets, diagonal on 2}{3 excluded from the comparison\\ (2 poorer local optima, 1 with $D=1$)}
+\infobox[good]{Full wins on 4 datasets, diagonal on 2}{3 excluded from the comparison\\ (2 with lower full $\mathcal{L}$, 1 with $D=1$)}
 \end{column}
 \end{columns}
 \end{frame}
@@ -621,13 +621,13 @@ full: \textbf{serial} Cholesky}}
 
 \begin{frame}{Roofline (one node, 8 cores)}
 \pairplot{P10-roofline-diagonal}{P10-roofline-full}
-{\infobox{Synthetic: all versions $\approx$ 23 GFLOP/s}{\optone{} raises the intensity, not the speed}}
+{\infobox{All three reach $\approx$26 GFLOP/s on synthetic data}{\optone{} raises intensity from 2.1 to 5.25 FLOP/byte}}
 {\infobox[good]{Synthetic: \optone{} 48--49 GFLOP/s}{2$\times$ the baseline, compute-bound}}
 \end{frame}
 
 \begin{frame}{Communication: wait vs collectives}
 \centering
-\infobox{$t_{\mathrm{comm}}$ = \textbf{wait} (slowest $-$ fastest rank) + \textbf{collectives} (upper estimate)}{per iteration, 32 cores (4 nodes, \texttt{scatter:excl}), medians}
+\infobox{$t_{\mathrm{comm}}/\text{iterations}$ = \textbf{wait} + \textbf{collectives} (upper estimate)}{Estimated collective cost per iteration on 32 cores (median, \texttt{scatter:excl})}
 \small
 \begin{tabular}{llccc}
 \toprule
@@ -643,7 +643,7 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 \vspace{6pt}
 \boxrowII
 {\infobox{Not only an effect of \opttwo{}}{\optone{} drops too, with the baseline's calls\\ $\le$ 4\% of an iteration (long datasets)}}
-{\infobox[bad]{The wait dominates}{more threads per rank: up to $\approx$110 ms\\ vs $<$ 7 ms for the collectives}}
+{\infobox[bad]{The wait dominates}{up to 110 ms on 16 cores\\ vs $<$ 7 ms for the collectives}}
 \end{frame}
 
 % ---- How to configure a run
@@ -659,7 +659,7 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 {\infobox{2--4 threads per rank: up to 8.9\%}{1 thread per rank: $\le$ 0.2\%}}
 \end{frame}
 
-\begin{frame}{The four PBS placements (\texttt{opt2})}
+\begin{frame}{PBS placements (\opttwo{}, 2 ranks $\times$ 4 threads per chunk)}
 \pairplot{P6-placement-diagonal}{P6-placement-full}
 {\infobox[bad]{Shared \texttt{scatter}: slowest}{1.7--3.7$\times$ the others}}
 {\infobox[bad]{Shared \texttt{scatter} on 2 nodes}{2.4--2.8$\times$ the time of the other placements}}
@@ -1324,11 +1324,11 @@ $\pi,\mu,\Sigma$ & 480 & $t$ & write & 436 & $t+1$ & read & yes & flow & not rem
 
 \begin{frame}{Backup: formulas --- time, speedup, efficiency}
 \formulatable{%
-Time per iteration & $\ds t_{\mathrm{it}}=\frac{t_E+t_M+t_{\mathrm{comm}}}{\text{iterations}}$ \\ \addlinespace[4pt]
-Speedup & $\ds S(C)=\frac{t_{\mathrm{it}}\text{ of \vseq{}}}{t_{\mathrm{it}}(C)\text{ of the version}}$ \\ \addlinespace[4pt]
-Efficiency & $\ds E(C)=\frac{S(C)}{C}$ \\ \addlinespace[4pt]
-Ideal time & $\ds t_{\mathrm{ideal}}(C)=\frac{t_{\mathrm{it}}\text{ of \vseq{}}}{C}$ \\ \addlinespace[4pt]
-Gain of a doubling & $\ds g(C)=\frac{t_{\mathrm{it}}(C)}{t_{\mathrm{it}}(2C)}$ \\ \addlinespace[4pt]
+Time per iteration & $\ds t_{\mathrm{it}}=\frac{t_E+t_M+t_{\mathrm{comm}}}{\text{iterations}}$ \\ \addlinespace[3pt]
+Speedup & $\ds S(C)=\frac{t_{\mathrm{it}}\text{ of \vseq{}}}{t_{\mathrm{it}}(C)\text{ of the version}}$ \\ \addlinespace[3pt]
+Efficiency & $\ds E(C)=\frac{S(C)}{C}$ \\ \addlinespace[3pt]
+Ideal time & $\ds t_{\mathrm{ideal}}(C)=\frac{t_{\mathrm{it}}\text{ of \vseq{}}}{C}$ \\ \addlinespace[3pt]
+Gain of a doubling & $\ds g(C)=\frac{t_{\mathrm{it}}(C)}{t_{\mathrm{it}}(2C)}$ \\ \addlinespace[3pt]
 Weak scaling & $\ds E_w(C)=\frac{t_{\mathrm{it}}(1\text{ core},\,N_0\text{ rows})}{t_{\mathrm{it}}(C\text{ cores},\,N_0\cdot C\text{ rows})}$ \\ 
 }
 \takeaway{$C$ = number of cores, \; $N_0=250\,000$ rows.}
@@ -1337,7 +1337,7 @@ Weak scaling & $\ds E_w(C)=\frac{t_{\mathrm{it}}(1\text{ core},\,N_0\text{ rows}
 \begin{frame}{Backup: formulas --- gain, time breakdown, communication}
 \formulatable{%
 Time ratio and gain & $\ds R=\frac{t_{\mathrm{it}}\text{ of the optimization}}{t_{\mathrm{it}}\text{ of \vbase{}}},\;\; G=\frac{1}{R}$ \\ \addlinespace[5pt]
-Duration of the run & $\ds t_{\mathrm{tot}}=t_E+t_M+t_{\mathrm{comm}}+t_{\mathrm{read}}$ \\ \addlinespace[5pt]
+Sum of phase medians & $\ds t_{\mathrm{tot}}=t_E+t_M+t_{\mathrm{comm}}+t_{\mathrm{read}}$ \\ \addlinespace[5pt]
 Share of a phase & $\ds \text{share}=\frac{t_{\mathrm{phase}}}{t_{\mathrm{tot}}}\cdot100\,\%$ \\ \addlinespace[5pt]
 Wait & $\ds \text{wait}=\frac{\max_p t_p-\min_p t_p}{\text{iterations}}$ \\ \addlinespace[5pt]
 Collectives & $\ds \text{coll.}=\frac{t_{\mathrm{comm}}}{\text{iterations}}-\text{wait}$ \\ \addlinespace[2pt]
@@ -1362,7 +1362,7 @@ Expected time with $D$ & $t_{\mathrm{ref}}(D)=t_{\mathrm{it}}(D_0)\cdot D/D_0$ \
 \toprule
 \textbf{Per iteration} & \textbf{E-step} & \textbf{M-step} & \textbf{Total} \\
 \midrule
-FLOP, diagonal & $N[K(3D+7)+2]$ & $NK(4D+1)$ & $N[K(7D+8)+2]$ \\
+FLOP, diagonal & $N[K(4D+7)+2]$ & $NK(4D+1)$ & $N[K(8D+8)+2]$ \\
 FLOP, full & $N[K(D^2+3D+7)+2]$ & $NK(D^2+3D+1)$ & $N[K(2D^2+6D+8)+2]$ \\
 \midrule
 Bytes, baseline and \opttwo{} & $8ND+8NK$ & $8ND+8NK$ & $16N(D+K)$ \\
@@ -1397,7 +1397,7 @@ Bytes, \optone{} & \multicolumn{2}{l}{$8ND$ (one pass for both steps)} & $8ND$ \
 \item Differences only from the \textbf{order of floating-point sums} (threads, ranks, blocks).
 \item \optone{} full: per-row Mahalanobis operations in the same order as \vbase{} $\Rightarrow$ bitwise identical; only the sums are reordered ($\sim10^{-12}$).
 \item \opttwo{} full: same iterations and $\mathcal{L}$; with several ranks only last-digit differences (MPI may add the contributions of the ranks in another order).
-\item Same initial rows on every rank thanks to the seeded generator: no communication needed to agree.
+\item The seed selects the same row indices on every rank. One \texttt{MPI\_Allreduce} shares the values.
 \end{itemize}
 \end{frame}
 
@@ -1438,10 +1438,10 @@ $>$ 1 s & 1.7\% (1.0\% one exclusive node, 2.4\% reserved multi-node) \\
 \begin{itemize}
 \item One PBS job per (version, layout): nodes chosen by PBS. Two versions with the same computation (\vbase{} vs \opttwo{}) differ by $\le$ 2.6\% on one core $\Rightarrow$ job-to-job variability.
 \item CPU frequency (turbo) not fixed; network shared with other users.
-\item Memory of the nodes not chosen (2/4/6 channels): checked afterwards, no effect on the times, but only with 8 of the 24 cores of a socket.
-\item 1-rank-per-node layouts failed on several nodes (Open MPI binding) $\Rightarrow$ excluded everywhere; on one node this costs at most 8\%.
+\item No clear slowdown with fewer memory channels (2/4/6) using 8 of 24 cores per socket.
+\item One rank per node failed across nodes (Open MPI binding). Excluding it from multicore scaling costs at most 8\% on one node.
 \item Stop at 4 nodes. Binaries compiled without \texttt{-march} (SSE2): AVX-512 left on the table.
-\item Roofline FLOP/bytes are an analytic lower bound.
+\item Phase maxima may come from different ranks and overestimate elapsed EM time.
 \end{itemize}
 \end{frame}
 

@@ -12,7 +12,7 @@
 \subsection{Optimization~1: The Bottleneck Was the Computation}
 The iterations are compute-bound (Section~\ref{sec:breakdown}). This is why the optimization that makes the computation faster, Optimization~1, matters most (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}).
 \begin{itemize}
-\item \emph{Diagonal model.} Here Optimization~1 gains little: with its fastest division, \vbase{} stays within 9\% of its time. The fusion of E-step and M-step reads the data only once, and the arithmetic intensity rises from 1.9 to 4.6~FLOP/byte. The speed of the computation, however, stays the same (Figure~\ref{fig:p10-diag}).
+\item \emph{Diagonal model.} Here Optimization~1 gains little: with its fastest division, \vbase{} stays within 9\% of its time. The fusion of E-step and M-step reads the data only once, and the arithmetic intensity rises from 2.1 to 5.25~FLOP/byte. The speed of the computation, however, stays the same (Figure~\ref{fig:p10-diag}).
 \item \emph{Full model.} Here the gain of Optimization~1 depends on the dataset.
 \begin{itemize}
 \item \emph{Synthetic files.} Optimization~1 is clearly the fastest version. It processes the rows in blocks, instead of one at a time: in this way, on the same node, it does about twice as many operations (FLOP) per second as \vbase{} (Figure~\ref{fig:p10-full}). In practice:
@@ -49,7 +49,7 @@ The only exception is Optimization~2 diagonal on \texttt{brainweb}, on 8 cores: 
 \item across nodes, from 8 to 16 and from 16 to 32 cores, it divides it by 1.9--2.0.
 \end{itemize}
 The ideal is 2. Up to 4 nodes, therefore, the network does not slow down the scaling.
-\item \emph{The imbalance does not come from the data or from the memory.} The rows are split evenly among the ranks. The memory of the nodes does not matter either: the ranks on nodes with 2, 4 or 6 memory channels compute on average almost in the same time, within 2\% (\repolink{results/tables/node-memory.md}).
+\item \emph{Row counts and memory channels.} Each rank handles the same number of rows to within one. With 2, 4 or 6 populated channels, each group's mean relative compute time is within 2\% of 1 (\repolink{results/tables/node-memory.md}).
 \item \emph{It comes from the threads.} In every run, the measure is how much longer the slowest rank computes than the average of the ranks of that run. The values below are the medians over the runs of the long datasets, on 2 and 4 nodes (Section~\ref{sec:breakdown}):
 \begin{itemize}
 \item \emph{\vbase{} and Optimization~2, one thread per rank.} The ranks are balanced: the slowest one computes 1.2 to 2.8\% more than the average in the diagonal model, and at most 0.3\% more in the full model.
@@ -122,8 +122,8 @@ These works cannot be compared with the results of the project, for different re
 \subsection{Limits of the Measurements}
 \begin{itemize}
 \item \emph{Different jobs.} Every version ran in a different job, on nodes chosen by PBS. The bars of the figures therefore show only the variation inside a job. The variation between different jobs, however, is small: \vbase{} and Optimization~2 do the same computation and, on one core, differ by at most 2.6\%.
-\item \emph{Things that could not be controlled.} The CPU frequency, the network, shared with the other users, and the memory of the nodes. It was checked that the memory of the nodes does not change the times (\repolink{results/tables/node-memory.md}), but only with 8 cores out of 24 per socket: with all the cores the memory might matter more.
-\item \emph{Excluded divisions.} The divisions with a single rank per node did not start on several nodes (Section~\ref{sec:method}), so they were excluded everywhere. On one node this costs at most 8\%.
+\item \emph{Things that could not be controlled.} The CPU frequency, the network, shared with the other users, and the memory of the nodes. We saw no systematic slowdown with fewer channels (\repolink{results/tables/node-memory.md}), but only with 8 cores out of 24 per socket: with all the cores the memory might matter more.
+\item \emph{Excluded divisions.} The divisions with a single rank per node did not start on several nodes (Section~\ref{sec:method}), so we excluded them from multicore scaling. On one node this costs at most 8\%.
 \item \emph{At most 4 nodes.} There are no measurements beyond 32 cores.
 \item \emph{Roofline.} FLOP and bytes are counted on the formulas, so they are a lower bound of the real work.
 \end{itemize}

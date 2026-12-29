@@ -14,8 +14,9 @@
  * Why an analytic count and not hardware counters: hardware counters (perf, PAPI, likwid) are not
  * available on every cluster node and they count what the compiler generated (vectorized code,
  * exp/log implementations), which is not comparable between versions. Counting the operations
- * of the ALGORITHM gives the same "useful work" for every version of the same model, so a faster
- * version really shows a higher performance (FLOP/s) and not just a different instruction mix.
+ * of the algorithm gives a common cost per pass across versions of a model.
+ * Model 2 includes the accumulation in the diagonal distance (4 FLOP per variable).
+ * Original logs have no flops_model field and count 3 FLOP per variable.
  *
  * Counting conventions (one operation = one FLOP):
  *   - add, subtract, multiply, divide = 1 FLOP; a fused multiply-add is counted as 2;
@@ -35,8 +36,9 @@
  *   - fused (an optimization that does E-step and M-step sums in one pass and never stores r):
  *     X is read once per iteration and r is never written.
  *
- * The E-step of one EM run is executed (iterations + 1) times per restart (the last one only
- * evaluates the log-likelihood), the M-step iterations times: the callers pass the two counts.
+ * Each restart counts iterations + 1 E-steps and iterations parameter updates.
+ * opt2 charges one additional M-step pass on convergence for the discarded sums.
+ * opt1 counts only completed M-steps and reads X once per fused pass.
  */
 
 #define PEM_DIAGONAL 0 /* model: diagonal covariance */

@@ -4,7 +4,7 @@ All the figures of this section are generated from the logs. The figures follow 
 \begin{itemize}
 \item \emph{Value of a point.} Every measured value is the median of the 3 repetitions (Section~\ref{sec:method}). In the curves of time, speedup and efficiency the value is the time per iteration $t_{\mathrm{it}}$, and the error bar goes from the fastest to the slowest repetition. The other figures (time breakdown, gain of the optimizations, roofline, load imbalance) show other quantities, explained with each figure.
 \item \emph{Nodes.} All the points are measured on exclusive nodes: 1 to 8 cores on one node, with \texttt{pack:excl}; 16 and 32 cores on 2 and 4 nodes, with \texttt{scatter:excl} (Section~\ref{sec:method}). The only exception is the comparison of the placements (Figures~\ref{fig:p6-diag} and~\ref{fig:p6-full}), which also uses shared nodes. In the figures with the number of cores on the x axis, the number of nodes is written under every core count (\texttt{1n}, \texttt{2n}, \texttt{4n}).
-\item \emph{Ranks $\times$ threads.} For every version and core count, the figures show the fastest split between MPI ranks and OpenMP threads, among those with at least 2 ranks per node (Section~\ref{sec:method}); on 1 core the only split is 1 rank $\times$ 1 thread. The rule is the same for every core count, on one node and on several. There are three exceptions: the cost as $K$ and $D$ grow (Figures~\ref{fig:p1-diag} and~\ref{fig:p1-full}) uses a fixed split, 1 rank $\times$ 8 threads; the splits on one node (Figures~\ref{fig:p7-diag} and~\ref{fig:p7-full}) and the load imbalance (Figures~\ref{fig:p11-diag} and~\ref{fig:p11-full}) show all the splits.
+\item \emph{Ranks $\times$ threads.} For each version and core count, scaling plots use the fastest split with at least two ranks per node, or $1\times1$ on one core. The parallel sweeps use $1\times8$ (Figures~\ref{fig:p1-diag} and~\ref{fig:p1-full}). Placement comparisons fix two ranks with four threads per PBS chunk (Figures~\ref{fig:p6-diag} and~\ref{fig:p6-full}). Figures~\ref{fig:p7-diag} and~\ref{fig:p7-full} compare all four splits on one node. Figures~\ref{fig:p11-diag} and~\ref{fig:p11-full} compare layouts with multiple ranks.
 \item \emph{References.} Speedup and efficiency of the strong scaling are computed against \vseq{} of the same model, on the same dataset. The efficiency of the weak scaling (Figures~\ref{fig:p5-diag} and~\ref{fig:p5-full}) is computed against the same version on 1 core. The gain of the optimizations (Figures~\ref{fig:p9-diag} and~\ref{fig:p9-full}) is computed against \vbase{}, on the same cores.
 \item \emph{Separate models.} The diagonal and the full model are never in the same figure.
 \end{itemize}
@@ -26,10 +26,10 @@ On such short runs the differences between the versions are of the same order as
 
 \paragraph{Only runs of at least one second}
 \begin{itemize}
-\item \emph{The rule.} A dataset is shown in the figures of this section only if \emph{all} its runs last at least 1~s in the measured part, $t_E+t_M+t_{\mathrm{comm}}$: every version and every core count, including the fastest run on 32 cores. In this way every point of the figures is a real measure, with a spread of a few percent, and not noise.
+\item \emph{The rule.} For each model we take the minimum of $t_E+t_M+t_{\mathrm{comm}}$ over all scaling runs of a dataset, including all versions, layouts, placements and repetitions. We require this minimum to be at least 1~s before selecting the fastest splits. The exceptions are listed below.
 \item \emph{Datasets that pass the rule} (in brackets the shortest run):
 \begin{itemize}
-\item \emph{diagonal model}: \texttt{brainweb} (21~s), \texttt{synth\_overlap\_p08} (2.8~s), \texttt{synth\_overlap\_p16} (4.8~s) and \texttt{synth\_rare\_p16} (2.0~s);
+\item \emph{diagonal model}: \texttt{brainweb} (21~s), \texttt{synth\_overlap\_p08} (2.7~s), \texttt{synth\_overlap\_p16} (4.8~s) and \texttt{synth\_rare\_p16} (2.0~s);
 \item \emph{full model}: \texttt{brainweb} (21~s), \texttt{synth\_overlap\_p04}, \texttt{p08}, \texttt{p16} (1.3--7.3~s) and \texttt{synth\_rare\_p02}, \texttt{p04}, \texttt{p08}, \texttt{p16} (2.0--20~s).
 \end{itemize}
 Below they will be called the \emph{long datasets}.
@@ -156,7 +156,7 @@ For example, on \texttt{synth\_overlap\_p16} the ideal time on 32 cores is $927.
 \toprule
 \textbf{Per iteration} & \textbf{E-step} & \textbf{M-step} & \textbf{Total} \\
 \midrule
-FLOP, diagonal model & $N\,[K(3D+7)+2]$ & $NK(4D+1)$ & $N\,[K(7D+8)+2]$ \\
+FLOP, diagonal model & $N\,[K(4D+7)+2]$ & $NK(4D+1)$ & $N\,[K(8D+8)+2]$ \\
 FLOP, full model & $N\,[K(D^2+3D+7)+2]$ & $NK(D^2+3D+1)$ & $N\,[K(2D^2+6D+8)+2]$ \\
 \midrule
 Bytes, \vbase{}, Opt.~2 & $8ND+8NK$ & $8ND+8NK$ & $16N(D+K)$ \\
@@ -170,11 +170,11 @@ Here $8ND$ bytes are the data $X$ and $8NK$ bytes the responsibilities. The axes
 \text{horizontal axis, arithmetic intensity:}&\quad \text{FLOP per byte}=\frac{\text{FLOP}}{\text{bytes}}\label{eq:intensity}\\
 \text{vertical axis, performance:}&\quad \text{GFLOP/s}=\frac{\text{FLOP}}{(t_E+t_M)\cdot 10^9}\label{eq:gflops}
 \end{align}
-In the figure, FLOP, bytes and times are those of the whole run, that is, summed over all the iterations. For example, \texttt{synth\_overlap} ($D=20$, $K=5$) has $742N$ FLOP and $400N$ bytes per iteration in \vbase{}, that is 1.9~FLOP/byte. The FLOP count is the same for all the versions of a model, so a higher point means more useful work per second. \texttt{exp} and \texttt{log} count as a single operation: the values are therefore a lower bound.
+For \texttt{synth\_overlap} ($D=20$, $K=5$), one complete iteration of \vbase{} costs $842N$ FLOP and $400N$ bytes, or 2.105~FLOP/byte. The plots use whole-run counts, including the final E-step. The model counts one extra M-step pass for Optimization~2 on convergence. For the archived diagonal logs, the plotting script adds $NKD$ FLOP per E-step for the accumulation omitted in the original counts.
 \item \emph{The lines: the limits of the node.} The solid line is the limit of 8 cores: on the left the memory bandwidth (97~GB/s, measured with STREAM), on the right the computation peak with the AVX-512 units (589~GFLOP/s). The dashed line is the peak of the binaries of the project, compiled without \texttt{-march} and therefore with SSE2 instructions (74~GFLOP/s). The knee, the vertical dotted line, is at 6~FLOP/byte: on its left a code is limited by memory, on its right by computation.
-\item \emph{Overlapping points.} \vbase{} and Optimization~2 do the same computation and fall on the same point: they are drawn one inside the other.
-\item \emph{Synthetic files.} All the versions do about 23~GFLOP/s, that is, 31\% of the SSE2 peak of the binaries. \vbase{} and Optimization~2 are on the left of the knee, but far below the memory limit: with 1.9~FLOP/byte the limit is about 180~GFLOP/s, so they use only about 13\% of the bandwidth. Optimization~1 fuses E-step and M-step: it reads the data only once and does not write the responsibilities, and its intensity rises from 1.9 to 4.6~FLOP/byte. The speed, however, stays the same: the memory was not the limit, so moving fewer bytes does not help.
-\item \emph{\texttt{brainweb}.} With $D=1$ and $K=12$ the matrix of the responsibilities is 12 times larger than the data. \vbase{} and Optimization~2 have the lowest intensity (0.9~FLOP/byte), and all the versions do 5.4--5.5~GFLOP/s.
+\item \emph{Overlapping points.} The markers for \vbase{} and Optimization~2 have different sizes so that both remain visible when their values are close.
+\item \emph{Synthetic files.} All three versions reach 25.8--26.6~GFLOP/s, about 35--36\% of the SSE2 peak. At 2.1~FLOP/byte, the bandwidth limit for \vbase{} and Optimization~2 is about 204~GFLOP/s. The observed throughput corresponds to about 13\% of that limit. Optimization~1 fuses the two steps, increasing intensity to about 5.25~FLOP/byte with little change in throughput.
+\item \emph{\texttt{brainweb}.} With $D=1$ and $K=12$ the matrix of the responsibilities is 12 times larger than the data. \vbase{} and Optimization~2 have the lowest intensity (0.9~FLOP/byte), and all the versions do 5.7--5.9~GFLOP/s.
 \end{itemize}
 
 \begin{figblock}
@@ -187,9 +187,9 @@ In the figure, FLOP, bytes and times are those of the whole run, that is, summed
 \begin{figblock}
 \paragraph{Throughput: roofline, full model} (Figure~\ref{fig:p10-full}).
 \begin{itemize}
-\item \emph{What the figure shows.} As in the diagonal model, on the datasets of Figure~\ref{fig:p4-full}. The lines and the count of FLOP and bytes are also the same.
-\item \emph{\texttt{synth\_rare} files.} \vbase{} and Optimization~2 do about 25~GFLOP/s, Optimization~1 48--49~GFLOP/s: for the same useful work, the blocks of rows make it 2 times faster. On these files all the versions are on the right of the knee (from 36 to 78~FLOP/byte), that is, limited by computation. Optimization~1 reaches 65--66\% of the SSE2 peak of the binaries, but only 8\% of the AVX-512 peak of the node.
-\item \emph{\texttt{brainweb}.} As in the diagonal model, \vbase{} and Optimization~2 have the lowest intensity (0.9~FLOP/byte), and all the versions do 5.6--5.9~GFLOP/s.
+\item \emph{What the figure shows.} Same roofs, full-model FLOP counts and datasets from Figure~\ref{fig:p4-full}.
+\item \emph{\texttt{synth\_rare} files.} Blocking doubles throughput from about 25~GFLOP/s (\vbase{} and Optimization~2) to 48--49~GFLOP/s (Optimization~1), reaching 65--66\% of the SSE2 peak and 8\% of the AVX-512 peak. All versions lie on the compute side of the knee (36--78~FLOP/byte).
+\item \emph{\texttt{brainweb}.} All versions deliver 5.6--5.9~GFLOP/s. The lowest intensity is again 0.9~FLOP/byte (\vbase{} and Optimization~2).
 \end{itemize}
 
 {\centering
@@ -293,7 +293,7 @@ In short: the more rows the dataset has, the more cores it is worth using.
 \item \emph{from $10^6$ rows up}: the speedup goes from 24.1 to 26.5 on 32 cores.
 \end{itemize}
 In short, here too: the more rows the dataset has, the more cores it is worth using.
-\item \emph{Optimization~1.} From a few thousand rows up its speedup is higher than that of the other two versions, because it is faster already on one core (Figures~\ref{fig:p2-full} and~\ref{fig:p3-full}): on 32 cores it reaches up to 62.1.
+\item \emph{Optimization~1.} From a few thousand rows up its speedup is higher than that of the other two versions, because it is faster already on one core (Figures~\ref{fig:p2-full} and~\ref{fig:p3-full}): on 32 cores it reaches 62.1 on \texttt{synth\_clean\_p08}, which falls below the one-second threshold.
 \item \emph{Optimization~2.} On 32 cores it is clearly faster than \vbase{} only on the two datasets with fewer than 300 rows, from 2.2 to 2.4 times. From 2\,000 to about 100\,000 rows the ratio goes from 0.9 to 2.5, but on three datasets out of five the repetitions of the two versions overlap. From 250\,000 rows up the two versions coincide within 3\%: every row requires more computation than in the diagonal model, so the communication weighs less.
 \end{itemize}
 
@@ -348,10 +348,10 @@ With $R<1$ the optimization is faster than \vbase{}, with $R>1$ it is slower. Fo
 \begin{figblock}
 \paragraph{Where the time goes, diagonal model} (Figure~\ref{fig:p8-diag}).
 \begin{itemize}
-\item \emph{What the figure shows.} In which phases the time of a run is spent. Every bar is one whole run, and the colours show how much of the time goes to every phase: E-step (green), M-step (blue), MPI communication (red) and reading of the dataset (yellow). Every bar reaches 100\%, and the number above it is the duration of the run. The bars are on 1, 8 and 32 cores; on 1 core there is also \vseq{} (\texttt{seq}). The datasets are the same as in Figure~\ref{fig:p4-diag}.
+\item \emph{What the figure shows.} Each bar shows the shares of the E-step (green), M-step (blue), MPI communication (red) and dataset reading (yellow). The number above it sums the four phase medians. The log field \texttt{t\_total} measures elapsed time separately and includes initialization. The bars are on 1, 8 and 32 cores; on 1 core there is also \vseq{} (\texttt{seq}). The datasets are the same as in Figure~\ref{fig:p4-diag}.
 \item \emph{How the shares are computed.} The times are those of the whole run:
 \begin{align}
-\text{duration of the run (number above the bar):}&\quad t_{\mathrm{tot}}=t_E+t_M+t_{\mathrm{comm}}+t_{\mathrm{read}}\label{eq:ttot}\\
+\text{sum of phase medians (above the bar):}&\quad t_{\mathrm{tot}}=t_E+t_M+t_{\mathrm{comm}}+t_{\mathrm{read}}\label{eq:ttot}\\
 \text{share of a phase (height of its colour):}&\quad \text{share}=\frac{t_{\mathrm{phase}}}{t_{\mathrm{tot}}}\cdot 100\,\%\label{eq:share}
 \end{align}
 where $t_{\mathrm{phase}}$ is one of the four times of~\eqref{eq:ttot}. For example, \vbase{} on \texttt{synth\_overlap\_p16} with 8 cores has $t_{\mathrm{tot}}=14.04+4.96+0.68+0.03\approx 19.7$~s: the M-step is $4.96/19.7\approx 25\%$ of the run and the communication $0.68/19.7\approx 3.5\%$.
@@ -461,7 +461,7 @@ $I$ is therefore how much longer the slowest rank computes than the average; wit
 \end{align}
 For example, with 8 ranks $\times$ 1 thread the run performs 145 iterations: $t_{\mathrm{run}}=0.131~\text{s}\cdot 145\approx 19$~s, the duration written above the bars of Figure~\ref{fig:p8-diag} (which also counts the reading, less than 1\%). With 4 ranks $\times$ 2 threads $t_{\mathrm{it}}=0.225$~s: $\Delta=(0.225/0.131-1)\cdot 100\,\%\approx 72\%$.
 \item \emph{Result.} The fastest division is 8 ranks $\times$ 1 thread, with 0.131~s per iteration. The others take from 0.176 to 0.225~s, that is, 35 to 72\% more. The reason is the way Optimization~2 uses the threads (Section~\ref{sec:disc-split}).
-\item \emph{1 rank $\times$ 8 threads.} It is the second fastest, but the other figures do not use it. On 2 and 4 nodes, in fact, it was not possible to run with a single rank per node. At start-up, Open MPI must assign to every rank the cores on which it works: this step is called \emph{binding}. On several nodes, with a single rank per node, this assignment failed, and the runs did not start. To use the same rule at every core count, these divisions are excluded everywhere, also on one node (Section~\ref{sec:method}).
+\item \emph{1 rank $\times$ 8 threads.} It is the second fastest. The sweeps use it on one node. On 2 and 4 nodes, in fact, it was not possible to run with a single rank per node. At start-up, Open MPI must assign to every rank the cores on which it works: this step is called \emph{binding}. On several nodes, with a single rank per node, this assignment failed, and the runs did not start. To use the same rule at every core count, we exclude these divisions from multicore scaling, including on one node (Section~\ref{sec:method}).
 \end{itemize}
 
 {\centering

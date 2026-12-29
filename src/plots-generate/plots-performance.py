@@ -25,8 +25,8 @@ Where the data comes from
 Rules (doc/plots.md)
     - Time = t_iteration (time per iteration), median over the repetitions, error bar = min-max.
     - Speedup is always against baseline-sequential of the same model and dataset.
-    - For every number of cores the best ranks x threads split WITH AT LEAST 2 RANKS PER NODE is
-      used (see hybrid_splits; P7 shows all the splits of one node, 1 x 8 included).
+    - For multicore scaling the fastest split with at least 2 ranks per node is
+      used. P1 fixes 1 x 8 in parallel, P6 fixes 2 x 4 per chunk and P7/P11 compare splits.
     - Placement: only exclusive nodes. 1-8 cores on 1 node with --placement (default pack:excl),
       16 and 32 cores on 2 and 4 nodes with --multi-placement (default scatter:excl). PBS puts
       every pack request on ONE node (the nodes have 96 cores), so only scatter gives real
@@ -42,7 +42,7 @@ Rules (doc/plots.md)
     - Only LONG datasets (--min-run, default 1 s): a dataset is drawn only if EVERY one of its
       runs (all versions, all core counts) spends at least min-run seconds in the measured
       iterations (t_estep + t_mstep + t_comm). Shorter runs are dominated by noise (spread of the
-      repetitions ~6% below 10 ms); their logs stay in results/logs/. P5 is checked on its own
+      repetitions 8.2% below 10 ms); P1 and P12 include short runs. P5 is checked on its own
       (its weak runs are all long). The figures do not write the threshold: the report does.
     - Datasets: P2, P3, P4, P8, P10 are one row of panels (--grid, default GRID_DEFAULT: the
       real brainweb and two large synthetic ones); P9 shows ALL the long datasets, real first;
@@ -185,9 +185,17 @@ def load_logs(logdir, required=True, pattern="*/*/*.log"):
     df["dataset"] = df["dataset"].map(lambda p: Path(p).stem)  # path -> file name without ".bin"
     # total cores of the run (ranks is the TOTAL number of MPI processes, threads is per rank)
     df["cores"] = (df["ranks"] * df["threads"]).astype(int)
+    # The archived diagonal logs omit one accumulation per row, cluster and
+    # variable in every E-step, including the final likelihood evaluation.
+    # Only single-restart logs record the total number of iterations.
+    legacy = df.get("flops_model", pd.Series(index=df.index, dtype=str)).isna()
+    old_diag = legacy & (df.model == "diagonal") & (df.restarts == 1)
+    old = df.loc[old_diag]
+    df.loc[old_diag, "flops"] += old.N * old.K * old.D * (old.iterations + 1)
     # time per iteration, recomputed (the log writes n/a when restarts > 1)
+    df["t_run"] = df.t_estep + df.t_mstep + df.t_comm
     df["t_iter"] = np.where((df["restarts"] == 1) & (df["iterations"] > 0),
-                            (df["t_estep"] + df["t_mstep"] + df["t_comm"]) / df["iterations"], np.nan)
+                            df.t_run / df.iterations, np.nan)
     return df
 
 
@@ -199,16 +207,14 @@ def aggregate(df):
     a = g["t_iter"].agg(t="median", lo="min", hi="max", reps="count")
     for c in ("t_estep", "t_mstep", "t_comm", "t_read", "N", "flops", "bytes"):
         a[c] = g[c].median()
-    # length of the measured part of the run (all the iterations, no reading / warm-up): the
-    # filter --min-run of the datasets (long_datasets)
-    a["t_run"] = a.t_estep + a.t_mstep + a.t_comm
+    # P5 checks the shortest repetition of each selected weak-scaling layout.
+    a["t_run"] = g["t_run"].min()
     return a.reset_index()
 
 
-def long_datasets(best, min_run):
-    """{(model, dataset)} whose SHORTEST run (over all the versions and core counts in best)
-    lasts at least min_run seconds: the only datasets drawn, the others are mostly noise."""
-    g = best.groupby(["model", "dataset"])["t_run"].min()
+def long_datasets(df, min_run):
+    """Apply the duration threshold to all scaling runs before selecting layouts."""
+    g = df.groupby(["model", "dataset"])["t_run"].min()
     return set(g[g >= min_run].index)
 
 
@@ -216,7 +222,7 @@ def hybrid_splits(a):
     """Drops the splits with ONE rank per node and several threads (1 x 2, 1 x 4, 1 x 8 on one
     node). They cannot be compared on every core count: on 2 and 4 nodes the 1-rank-per-node
     layouts failed (Open MPI refuses the binding, see src/script/pemc-job.sh), so for the same
-    rule on every core count they are left out everywhere. 1 x 1 (one core) is kept."""
+    rule they are left out of multicore scaling. 1 x 1 (one core) is kept."""
     return a[~((a.ranks / a.nodes == 1) & (a.threads > 1))]
 
 
@@ -1042,11 +1048,11 @@ def main():
     # one row per core count (best ranks x threads split) ----
     args.out.mkdir(parents=True, exist_ok=True)
     df = load_logs(args.logs)
+    keep = long_datasets(df, args.min_run)
     agg = aggregate(df)
     best = best_split(agg, args.placement, args.multi_placement)
     # only the long datasets (--min-run): best_all keeps all of them for P5 (see p5_weak)
     best_all = best
-    keep = long_datasets(best, args.min_run)
     is_long = lambda t: [(m, ds) in keep for m, ds in zip(t.model, t.dataset)]
     best, agg = best[is_long(best)], agg[is_long(agg)]
     for m in args.models:

@@ -12,13 +12,13 @@ static double flops_estep(int model, long N, int D, int K)
 {
     const double n = (double)N, d = (double)D, k = (double)K;
     /* Per row and per cluster, the squared Mahalanobis distance s and the log-density:
-     *   diagonal: per variable  diff = x - mu (1), diff*diff*inv_var accumulated (2)  => 3*D
+     *   diagonal: diff = x - mu (1), s += diff*diff*inv_var (2 multiplies + 1 add) => 4*D
      *   full:     forward substitution L z = x - mu:
      *             row a has a products and a subtractions (2*a), plus x - mu (1), the division
      *             by L[a][a] (1) and z*z accumulated (2); summed over a: D*(D-1) + 4*D
      *             = D^2 + 3*D
      * then logp = c - 0.5*s (2 FLOP). */
-    const double dist = (model == PEM_FULL) ? d * d + 3.0 * d : 3.0 * d;
+    const double dist = (model == PEM_FULL) ? d * d + 3.0 * d : 4.0 * d;
     /* Per row, normalization: log-sum-exp (K subtractions of the max, K exp, K additions, 1 log,
      * 1 addition = 3K + 2) and r = exp(logp - lse) (2 per cluster) => about 5K + 2. */
     double f = n * (k * (dist + 2.0) + 5.0 * k + 2.0);

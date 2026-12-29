@@ -39,8 +39,7 @@ What is measured
     1.00 = as fast as the average rank of its run, 1.10 = 10% slower. If the number of memory
     channels mattered, the ranks on nodes with fewer channels would be above 1.
     Only the datasets whose runs all last >= 1 s (same rule as src/plots-generate/plots-performance.py
-    --min-run); the same check is repeated with the thresholds of THRESHOLDS to show that the
-    answer does not depend on it.
+    --min-run).
     The runs on one node are not used: every job runs on one node and every version ran on a few
     nodes only, so the node cannot be separated from the version.
 """
@@ -116,8 +115,7 @@ def read_nodes(hwdir):
 def long_datasets(logs):
     """{(model, dataset)} whose runs all last >= 1 s (same rule and code as the plots)."""
     df = pp.load_logs(logs)
-    best = pp.best_split(pp.aggregate(df), "pack", "scatter:excl")
-    return df, pp.long_datasets(best, 1.0)
+    return df, pp.long_datasets(df, 1.0)
 
 
 def rank_rows(logs, pbsdir, nodes, keep):
@@ -215,8 +213,8 @@ version that ran on worse nodes would look slower than it is.
 
 ## Answer
 
-**No.** The run times do not depend on the memory of the node. The differences between the ranks
-of one run come from the code.
+We see no systematic slowdown with fewer populated channels for the tested layout.
+The spread of rank times varies with the implementation.
 
 ### How we checked
 
@@ -237,11 +235,11 @@ Data: {len(ranks)} ranks, {ranks.groupby(["job", "dataset", "run"]).ngroups} run
 
 ### What we found
 
-1. **The channels make no difference.** Average relative time of a rank:
+1. **Mean relative compute time by channel count**
 {channels_txt}
 
    The nodes with the least bandwidth are not the slow ones.
-2. **A slow node is not slow because of its memory.** `{slow}` ({slow_ch} channels) is
+2. **The same node can perform differently across versions.** `{slow}` ({slow_ch} channels) is
    {100 * (slow_b - 1):.0f}% slower than the average with {BASE} ({slow_b:.2f}×), but at the average with opt1
    ({slow_o:.2f}×).
 3. **The imbalance depends on the version.** {BASE} and opt2 have the same computation (opt2

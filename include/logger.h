@@ -37,6 +37,7 @@
  *   t_mstep        : 0.162592                       seconds, summed over the iterations
  *   t_comm         : 0                              seconds of communication (0 in baseline-sequential)
  *   t_warmup       : 0.231044                       seconds of the warm-up (not in t_total)
+ *   flops_model    : 2                              includes diagonal distance accumulation
  *   flops          : 3.1e+09                        analytic FLOP of the timed run (perfmodel.h)
  *   bytes          : 2.4e+09                        analytic main-memory traffic (perfmodel.h)
  *   rank_compute   : 0.61 0.60 0.63 0.62            compute seconds (E-step + M-step, no MPI) of

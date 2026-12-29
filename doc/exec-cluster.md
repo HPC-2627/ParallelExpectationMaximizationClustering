@@ -401,8 +401,8 @@ Without `--map-by slot:PE=T --bind-to core` all threads of a rank share one core
 
 - run info: `version`, `dataset`, `hostname`, `cpu_model` (compare only runs on the same CPU), `ranks`, `threads`, `N`, `D`, `K`, `iterations`, `converged`
 - quality: `loglik`, `ari` (`n/a` without labels)
-- times (s): `t_total`, `t_read`, `t_init`, `t_estep`, `t_mstep`, `t_comm`, `t_warmup` (not in `t_total`), `t_iteration` = (E+M+comm)/iterations. In opt1 E and M are fused into `t_estep`
-- `flops`, `bytes`: analytic counts ([perfmodel.h](../include/perfmodel.h)) for the roofline
+- times (s): `t_total`, `t_read`, `t_init`, `t_estep`, `t_mstep`, `t_comm`, `t_warmup` (not in `t_total`), `t_iteration` = (E+M+comm)/iterations. In opt1 E and M are fused into `t_estep`. Each parallel phase uses its own maximum across ranks, so adding them can overestimate elapsed time.
+- `flops`, `bytes`: analytic counts ([perfmodel.h](../include/perfmodel.h)) for the roofline. New logs use `flops_model = 2`. The [P10 reader](plots.md#21-what-goes-in-the-report) corrects the unversioned diagonal counts for single-restart runs.
 - `rank_compute`: per-rank compute time, for load imbalance
 
 **Correctness check:** same dataset, `-k`, `-s` → same log-likelihood (up to rounding) and same iterations. Compare only `-diagonal` with `-diagonal`, `-full` with `-full`.

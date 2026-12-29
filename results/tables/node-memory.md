@@ -12,8 +12,8 @@ version that ran on worse nodes would look slower than it is.
 
 ## Answer
 
-**No.** The run times do not depend on the memory of the node. The differences between the ranks
-of one run come from the code.
+We see no systematic slowdown with fewer populated channels for the tested layout.
+The spread of rank times varies with the implementation.
 
 ### How we checked
 
@@ -30,17 +30,17 @@ of one run come from the code.
   cores) lasts at least 1 s. Shorter runs are dominated by noise and are not used. Datasets used
   (12 of 49): diagonal: `brainweb`, `synth_overlap_p08`, `synth_overlap_p16`, `synth_rare_p16`; full: `brainweb`, `synth_overlap_p04`, `synth_overlap_p08`, `synth_overlap_p16`, `synth_rare_p02`, `synth_rare_p04`, `synth_rare_p08`, `synth_rare_p16`.
 
-Data: 1296 ranks, 216 runs, 20 nodes.
+Data: 1296 ranks, 216 runs, 17 nodes.
 
 ### What we found
 
-1. **The channels make no difference.** Average relative time of a rank:
+1. **Mean relative compute time by channel count**
    - 2 channels: **0.985×** (2 nodes, 96 ranks)
-   - 4 channels: **1.003×** (10 nodes, 672 ranks)
-   - 6 channels: **1.003×** (7 nodes, 480 ranks)
+   - 4 channels: **1.006×** (10 nodes, 768 ranks)
+   - 6 channels: **0.993×** (5 nodes, 432 ranks)
 
    The nodes with the least bandwidth are not the slow ones.
-2. **A slow node is not slow because of its memory.** `hpc3-c12-n31` (6 channels) is
+2. **The same node can perform differently across versions.** `hpc3-c12-n31` (6 channels) is
    8% slower than the average with baseline-MPI-OpenMP (1.08×), but at the average with opt1
    (1.00×).
 3. **The imbalance depends on the version.** baseline-MPI-OpenMP and opt2 have the same computation (opt2
