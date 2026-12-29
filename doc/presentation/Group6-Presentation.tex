@@ -86,12 +86,20 @@ Gabriele Fronzoni\\
 \date{}
 
 
+% Plain, vertically centered frames place this overlay at the page center.
+% Use local coordinates so a single XeLaTeX pass needs no saved TikZ positions.
+\newenvironment{slidecanvas}{%
+  \centering
+  \begin{tikzpicture}[overlay,shift={(-0.5\paperwidth,-0.5\paperheight)}]
+}{%
+  \end{tikzpicture}\par
+}
+
 % Section divider slides: orange panel with the section number, Gaussian contours, title and progress bar
 \newif\ifbackup
 \newcommand{\nmainsections}{5}
 \setbeamertemplate{section page}{%
-\begin{tikzpicture}[remember picture,overlay]
-\begin{scope}[shift={(current page.south west)}]
+\begin{slidecanvas}
   \fill[accent] (0,0) -- (5.7,0) -- (4.5,9) -- (0,9) -- cycle;
   \fill[accent!35] (5.95,0) -- (6.45,0) -- (5.25,9) -- (4.75,9) -- cycle;
   \fill[accentdark] (0,0) -- (3.0,0) -- (0,2.7) -- cycle;
@@ -126,15 +134,13 @@ Gabriele Fronzoni\\
   \fi
   % small triangles bottom right
   \foreach \k in {0,...,5} \fill[accent,opacity={1-0.15*\k}] ({14.9-0.3*\k},0.35) -- ({15.1-0.3*\k},0.35) -- ({15.0-0.3*\k},0.53) -- cycle;
-\end{scope}
-\end{tikzpicture}}
+\end{slidecanvas}}
 
 \begin{document}
 
 % Title slide: custom layout, right panel drawn as a Gaussian mixture (ellipses = 1 and 2 sigma contours, dots = points)
-\begin{frame}[plain]
-\begin{tikzpicture}[remember picture,overlay]
-\begin{scope}[shift={(current page.south west)}]
+\begin{frame}[plain,c]
+\begin{slidecanvas}
   % --- right panel: slanted orange shapes
   \fill[accent!35] (9.55,9) -- (10.15,9) -- (11.55,0) -- (10.95,0) -- cycle;
   \fill[accent] (10.4,9) -- (16,9) -- (16,0) -- (11.8,0) -- cycle;
@@ -196,8 +202,7 @@ Gabriele Fronzoni\\
     {\scriptsize\color{black!65}High Performance Computing\\[-1pt]
     DISI, University of Trento\par}
   };
-\end{scope}
-\end{tikzpicture}
+\end{slidecanvas}
 \end{frame}
 
 \begin{frame}{Outline}
@@ -212,7 +217,7 @@ Gabriele Fronzoni\\
 \item \textbf{Clustering} with a \textbf{Gaussian mixture model} (GMM): every point comes from one of $K$ Gaussians, the label is hidden.
 \item Parameters estimated with the \textbf{Expectation--Maximization} (EM) algorithm: iterative, every iteration scans the \emph{whole} dataset $\Rightarrow$ cost grows with $N$.
 \item \textbf{Goal}: implement EM in C with a \textbf{hybrid MPI + OpenMP} design, evaluate one optimization of the \emph{computation} and one of the \emph{communication}, measure \textbf{strong and weak scaling} on the HPC3 cluster (strong up to 4 nodes, 32 cores; weak up to 2 nodes, 16 cores).
-\item Two covariance models, \textbf{same importance}, never compared with each other:
+\item We compare \textbf{clustering quality} across models and measure \textbf{scaling} separately.
   \begin{itemize}
   \item \textbf{diagonal}: one variance per variable, $O(NKD)$ per iteration (low arithmetic intensity);
   \item \textbf{full}: complete $D\times D$ matrix (Cholesky), $O(NKD^2)$ (compute-bound for large $D$).
@@ -367,9 +372,9 @@ FLOPs per iteration (leading term) & $7NKD$ & $2NKD^2$ (+ $KD^3/3$ Cholesky) \\
 % weak points that the two optimizations target
 \colorbox{bad!8}{\parbox{0.92\textwidth}{\small
 \textcolor{bad}{\textbf{Weak points}}\quad
-\textbf{2 passes} over data \;$\cdot$\;
-\textbf{2 sync points} \;$\cdot$\;
-\textbf{false sharing} \;$\cdot$\;
+\textbf{2 passes} \;$\cdot$\;
+\textbf{2 syncs} \;$\cdot$\;
+\textbf{possible false sharing} \;$\cdot$\;
 full: \textbf{serial} Cholesky}}
 \end{frame}
 
@@ -384,13 +389,13 @@ full: \textbf{serial} Cholesky}}
   flow/.style={-{Latex[length=2.2mm]},line width=1pt,gray!80!black}]
   % ---- both models: three ideas
   \node[head] at (-6.95,1.25) {Both models};
-  \node[idea] (f) at (-4.65,0) {\textbf{Fusion of E + M}\\[2pt] $r_{ik}$ used at once, never stored\\[2pt] $X$ read \textbf{once}, not twice};
-  \node[idea] (r) at (0,0)     {\textbf{One parallel region}\\[2pt] per iteration\\[2pt] clusters + Cholesky\\ split among threads};
-  \node[idea] (s) at (4.65,0)  {\textbf{No false sharing}\\[2pt] thread-local buffers\\[2pt] 64-byte aligned slices};
+  \node[idea] (f) at (-4.65,0) {\textbf{Fusion of E + M}\\[2pt] use $r_{ik}$ immediately\\[2pt] read $X$ \textbf{once} per iteration};
+  \node[idea] (r) at (0,0)     {\textbf{One parallel region}\\[2pt] per iteration, including\\[2pt] Cholesky in the full model};
+  \node[idea] (s) at (4.65,0)  {\textbf{No false sharing}\\[2pt] Diagonal --- per-thread stack\\[2pt] Full --- 64-byte aligned slices};
   % ---- full model only: row by row vs blocks
   \node[head] at (-6.95,-1.45) {Full model only: blocks of $B=64$ rows};
   \node[before] (b) at (-3.35,-2.65) {\textbf{Row by row}\\[2pt] forward substitution = dependent chain\\ $\Rightarrow$ no SIMD, $L_k$ re-read for every row};
-  \node[after]  (a) at (3.35,-2.65)  {\textbf{Block, transposed ($D\times B$)}\\[2pt] \textbf{8 rows} per SIMD step, $L_k$ reused $\times 8$\\ sums in registers, \textbf{1 write per block}};
+  \node[after]  (a) at (3.35,-2.65)  {\textbf{Block, transposed ($D\times B$)}\\[2pt] \textbf{8 rows} in 4 SSE2 registers\\ $L_k$ reused $\times 8$, \textbf{1 write per block}};
   \draw[flow] (b) -- (a);
 \end{tikzpicture}
 
@@ -424,7 +429,7 @@ full: \textbf{serial} Cholesky}}
   \node[mpibox,minimum width=3.7cm] (b2) at (0.13,-0.4) {Allreduce $[N_k\,|\,S\,|\,Q\,|\,\ell]$};
   \foreach \x/\y in {e2/m2,m2/b2} \draw[flow] (\x) -- (\y);
   % ---- full model: lower triangle only
-  \node[idea,draw=good,fill=good!12,text width=3.9cm] at (4.85,0.1) {\textbf{Full model}\\[2pt] send only the \textbf{lower triangle} of $Q_k$\\[2pt] $KD^2\;\to\;KD(D+1)/2$\\ ($K{=}6$, $D{=}50$: 120 KB $\to$ 61 KB)};
+  \node[idea,draw=good,fill=good!12,text width=3.9cm] at (4.85,0.1) {\textbf{Full model} ($K{=}6$, $D{=}50$)\\[2pt] \textbf{Lower triangle} of $Q_k$\\ $KD^2\;\to\;KD(D+1)/2$\\[2pt] Total $\approx 120$ KB $\to$ 63.7 KB};
   % ---- why it should help (Thakur et al. cost model)
   \node[head] at (-6.95,-1.6) {Why it should help (cost model of Thakur et al.)};
   \node[idea] at (-4.65,-2.75) {\textbf{Short message}\\[2pt] removed call = 1 double\\ $\Rightarrow$ save $\approx\lg P\,\alpha$ per iteration};
@@ -518,7 +523,7 @@ full: \textbf{serial} Cholesky}}
      \textbf{Sweeps} over $K$ and $D$ ($N{=}250\,000$)};
 \end{tikzpicture}
 
-\takeaway{\textit{A dataset is shown only if every run lasts $\geq 1$ s. All 14\,259 runs are kept in the logs.}}
+\takeaway{\textit{We require $\geq 1$ s per run except for sweeps, speedup vs.\ size and weak scaling.}}
 \end{frame}
 
 \begin{frame}{Validation: convergence}
@@ -535,12 +540,12 @@ full: \textbf{serial} Cholesky}}
 \begin{column}{0.49\textwidth}
 \centering\small\textbf{Choice of $K$} (BIC, AIC)\\[2pt]
 \parbox[c][0.52\textheight][c]{\textwidth}{\centering \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{../../results/plots/cluster/C2-choose-k.pdf}}
-\infobox[good]{\texttt{synth\_clean}: true $K=4$ found}{real data: minimum at the largest $K$\\ $\Rightarrow$ the runs use $K$ = true classes}
+\infobox[good]{Both criteria recover $K=4$ on \texttt{synth\_clean}}{On real data, minima often lie\\ at or near the largest $K$ tested.}
 \end{column}
 \begin{column}{0.49\textwidth}
 \centering\small\textbf{Diagonal or full?} BIC(full) $-$ BIC(diag)\\[2pt]
 \parbox[c][0.52\textheight][c]{\textwidth}{\centering \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{../../results/plots/cluster/C6-bic-full-vs-diagonal.pdf}}
-\infobox[good]{Full wins on 4 real datasets}{diagonal enough only on the\\ two smallest ($<300$ points)}
+\infobox[good]{Full wins on 4 datasets, diagonal on 2}{3 excluded from the comparison\\ (2 poorer local optima, 1 with $D=1$)}
 \end{column}
 \end{columns}
 \end{frame}
@@ -580,13 +585,13 @@ full: \textbf{serial} Cholesky}}
 \begin{frame}{Speedup over \vseq{}}
 \pairplot{P2-speedup-diagonal}{P2-speedup-full}
 {\infobox[good]{32 cores: 26.6--29.2$\times$}{efficiency 0.83--0.91, all three versions}}
-{\infobox[good]{\optone{}: $\approx$50$\times$ synthetic, 27$\times$ \texttt{brainweb}}{baseline, \opttwo{}: 24--25$\times$}}
+{\infobox[good]{\optone{} on 32 cores --- $\approx$50$\times$ on \texttt{synth\_rare}}{27$\times$ on \texttt{brainweb} $\cdot$ baseline and \opttwo{} 24--25$\times$}}
 \end{frame}
 
 \begin{frame}{Parallel efficiency}
 \pairplot{P3-efficiency-diagonal}{P3-efficiency-full}
 {\infobox{Efficiency = speedup / cores}{against \vseq{} of the same model}}
-{\infobox[good]{8 $\to$ 16 cores (1 $\to$ 2 nodes)}{time $\div$1.9--2.0, like the other doublings}}
+{\infobox[good]{Why \optone{} exceeds 100\% on \texttt{synth\_rare}}{1.73$\times$ on one core, then $\approx$29$\times$ from scaling}}
 \end{frame}
 
 \begin{frame}{Weak scaling (250\,000 rows per core)}
@@ -595,10 +600,10 @@ full: \textbf{serial} Cholesky}}
 {\infobox[good]{2 nodes: efficiency 0.90--0.92}{as on 8 cores}}
 \end{frame}
 
-\begin{frame}{Speedup and number of rows}
+\begin{frame}{Speedup and number of rows (all datasets)}
 \pairplot{P12-size-diagonal}{P12-size-full}
 {\infobox{$\ge10^6$ rows: 25--29$\times$ on 32 cores}{$<300$ rows: 2.3--3.7$\times$ on one node, slower on 4}}
-{\infobox{$\ge10^6$ rows: 24--26.5$\times$ (baseline, \opttwo{})}{\optone{}: up to 62$\times$ (\texttt{brainweb}: 27$\times$)}}
+{\infobox{\optone{} peaks at 62.1$\times$ on 32 cores}{\texttt{synth\_clean\_p08} falls below the 1 s cutoff}}
 \end{frame}
 
 % ---- Why the optimizations behave as they do
@@ -657,7 +662,7 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
 \begin{frame}{The four PBS placements (\texttt{opt2})}
 \pairplot{P6-placement-diagonal}{P6-placement-full}
 {\infobox[bad]{Shared \texttt{scatter}: slowest}{1.7--3.7$\times$ the others}}
-{\infobox[bad]{Shared \texttt{scatter}: 2.4--2.8$\times$ slower}{spread 22\% vs 2.4\% with \texttt{excl}}}
+{\infobox[bad]{Shared \texttt{scatter} on 2 nodes}{2.4--2.8$\times$ the time of the other placements}}
 \end{frame}
 
 % =====================================================================
@@ -670,14 +675,14 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
   num/.style={font=\LARGE\bfseries,text width=3.3cm,align=flush right,anchor=east,inner sep=0pt},
   msg/.style={text width=9.2cm,align=flush left,anchor=west,font=\small,inner sep=0pt}]
   \foreach \y/\c/\n/\t/\a/\b in {
-    2.55/accentdark/{52$\times$}/{Size decides}/%
-      {Large data, 32 cores: up to 29$\times$ (diagonal) and 52$\times$ (full)}/{Small tables: \vseq{} is enough},
+    2.55/accentdark/{52.5$\times$}/{Peak speedup on 32 cores ($\geq 1$ s per run)}/%
+      {29.4$\times$ (diagonal) and 52.5$\times$ (full, \texttt{synth\_overlap})}/{Small tables: \vseq{} is enough},
     0.85/good/{2$\times$}/{Computation is the bottleneck}/%
       {Full: \optone{} doubles the useful FLOP/s (synthetic files)}/{Diagonal: the three versions are almost equal},
     -0.85/accentdark/{$\le$ 4\%}/{Communication is not}/%
       {\opttwo{} helps on small tables (diagonal: 1.3--3.4$\times$, same split)}/{On long datasets the collectives are at most 4\% of an iteration},
-    -2.55/bad/{1 thread}/{Threads need care}/%
-      {Baseline, \opttwo{}: 1 thread per rank is best (likely false sharing)}/{\optone{}: every split is within 8\%}}
+    -2.55/bad/{1 thread}/{Baseline and \opttwo{} usually favor 1 thread per rank}/%
+      {False sharing is ruled out for \texttt{synth\_rare} (full)}/{\optone{} varies by at most 8\% across splits}}
   {
     \node[num,text=\c] at (-3.55,\y) {\n};
     \draw[\c,line width=2.2pt] (-3.15,\y-0.62) -- (-3.15,\y+0.62);
@@ -736,9 +741,9 @@ Split per node & Model & \vbase{} & \optone{} & \opttwo{} \\
   head/.style={font=\small\bfseries,text=accentdark,anchor=west}]
   % ---- left: results as key numbers
   \node[head] at (-6.95,2.45) {Results};
-  \node[kpi] at (-5.15,1.45) {{\large\textbf{Correct}}\\[2pt] all 14\,259 runs\\ $\Delta\mathcal{L}<10^{-8}$};
+  \node[kpi] at (-5.15,1.45) {{\large\textbf{Correct}}\\[2pt] all 14\,259 runs\\ $|\Delta\mathcal{L}|/|\mathcal{L}_{\mathrm{seq}}|<10^{-8}$};
   \node[kpi] at (-1.95,1.45) {{\large\textbf{27--29$\times$}}\\[2pt] diagonal\\ on 32 cores};
-  \node[kpi] at (-5.15,-0.25) {{\large\textbf{$\approx$50$\times$}}\\[2pt] full, \optone{}, 32 cores\\ synthetic files};
+  \node[kpi] at (-5.15,-0.25) {{\large\textbf{$\approx$50$\times$}}\\[2pt] full, \optone{}, 32 cores\\ \texttt{synth\_rare}};
   \node[kpi] at (-1.95,-0.25) {{\large\textbf{$\ge$ 0.87}}\\[2pt] weak-scaling eff.\\ on 16 cores};
   \node[card,text width=6.0cm,minimum height=1.0cm] at (-3.55,-1.75) {optimizing the \textbf{computation} pays\\ optimizing the \textbf{communication} is marginal here};
   % ---- right: future work, grouped in three themes
@@ -1377,7 +1382,7 @@ Bytes, \optone{} & \multicolumn{2}{l}{$8ND$ (one pass for both steps)} & $8ND$ \
 \item Per-thread buffers of the $K$ log-densities are \emph{slices of one allocated array}.
 \item Each slice is a multiple of 64 bytes long, but \texttt{malloc} does not guarantee that the array starts at the beginning of a 64-byte line $\Rightarrow$ slices may not be aligned to cache lines.
 \item Two neighbouring slices can share one 64-byte line at their boundary: every write of a thread invalidates the line in the cache of the other.
-\item The effect should grow with the threads per rank: it likely explains why 1 thread per rank is fastest, and thread-heavy splits are slow and imbalanced (not measured directly).
+\item False sharing could slow down runs with more threads per rank. We did not measure it directly. On \texttt{synth\_rare} (full), the slices never share a cache line.
 \item \optone{} diagonal: buffer is a local array of each thread (own stack). \optone{} full: buffers allocated once, \textbf{64-byte aligned}, every slice a multiple of 64 B.
 \end{itemize}
 \takeaway{Indirect evidence: OpenMP-only (1 rank $\times$ 8 threads) \vbase{} diagonal reaches 3.1--4.2$\times$, \optone{} 7.3--7.5$\times$.}
